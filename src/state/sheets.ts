@@ -6,6 +6,7 @@ export type SheetRequest =
   | { type: 'endEpisode'; episodeId: string }
   | { type: 'retro' }
   | { type: 'pain'; episodeId: string | null }
+  | { type: 'head'; episodeId: string | null }
   | { type: 'intake'; episodeId: string | null }
   | { type: 'intakeEdit'; id: string }
   | { type: 'episode'; id: string }
@@ -14,5 +15,18 @@ export type SheetRequest =
   | { type: 'exitMigraine'; episodeId: string };
 
 export const sheet = signal<SheetRequest | null>(null);
-export const openSheet = (r: SheetRequest) => (sheet.value = r);
-export const closeSheet = () => (sheet.value = null);
+/** Sheets, zu denen nach dem Schließen zurückgekehrt wird (z. B. Zusammenfassung). */
+const backStack: SheetRequest[] = [];
+
+/** `stack: true` = nach dem Schließen zurück zum aktuellen Sheet. */
+export function openSheet(r: SheetRequest, opts: { stack?: boolean } = {}) {
+  if (opts.stack && sheet.value) backStack.push(sheet.value);
+  sheet.value = r;
+}
+export function closeSheet() {
+  sheet.value = backStack.pop() ?? null;
+}
+export function closeAllSheets() {
+  backStack.length = 0;
+  sheet.value = null;
+}

@@ -99,10 +99,11 @@ test('Migräne-Modus: Strahl + Speichern, Episode startet automatisch, Beenden f
 });
 
 test('Nachtragen: „heute hatte ich Migräne“ und eigenes Medikament anlegen', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./#/journal');
   await page.getByTestId('retro').click();
   await page.getByTestId('sheet-retro').getByRole('radio', { name: /^6 –/ }).click();
   await page.getByTestId('save-retro').click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Home' }).click();
   await expect(page.getByTestId('active-episode')).toHaveCount(0); // ist ja schon vorbei
   await page.getByRole('navigation').getByRole('button', { name: 'Journal' }).click();
   await expect(page.getByTestId('stat-days')).toHaveText('1');
@@ -126,4 +127,34 @@ test('Schmerz-Strahl lässt sich durch Tippen auf den Strahl bedienen; „nachts
   await expect(page.getByTestId('sheet-start')).not.toContainText('= Nacht von');
   await page.getByTestId('sheet-start').getByRole('radio', { name: /Nachts/ }).click();
   await expect(page.getByTestId('sheet-start')).toContainText('= Nacht von');
+});
+
+test('Kopfkarte im Migräne-Modus: Stellen antippen, Seite wird abgeleitet', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('migraine-on').click();
+  await page.getByTestId('m-head').click();
+  const sheet = page.getByTestId('sheet-head');
+  await sheet.getByRole('checkbox', { name: 'Schläfe rechts' }).click();
+  await sheet.getByRole('tab', { name: /Hinten/ }).click();
+  await sheet.getByRole('checkbox', { name: 'Nacken rechts' }).click();
+  await expect(sheet).toContainText('Schläfe rechts, Nacken rechts · rechtsseitig');
+  await page.getByTestId('save-head').click();
+  // Episode wurde gestartet; Ort steht in der Zusammenfassung
+  await page.getByTestId('migraine-off').click();
+  await page.getByTestId('exit-keep').click();
+  await expect(page.getByTestId('active-episode')).toContainText('Schläfe rechts, Nacken rechts · rechtsseitig');
+  await page.getByTestId('episode-summary').click();
+  await page.getByTestId('edit-head').click();
+  await page.getByTestId('sheet-head').getByRole('checkbox', { name: 'Schläfe links' }).click();
+  await page.getByTestId('save-head').click();
+  await expect(page.getByTestId('sheet-episode')).toContainText('beidseitig');
+});
+
+test('Standard ist Migräne; „eher Spannungskopfschmerz“ zählt getrennt', async ({ page }) => {
+  await page.goto('./#/journal');
+  await page.getByTestId('retro').click();
+  await page.getByTestId('sheet-retro').getByText('Eher Spannungskopfschmerz').click();
+  await page.getByTestId('save-retro').click();
+  await expect(page.getByTestId('stat-days')).toHaveText('0');
+  await expect(page.getByTestId('journal-episode')).toContainText('Spannungskopfschmerz');
 });

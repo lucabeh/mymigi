@@ -38,7 +38,14 @@ export async function getActiveEpisode(d: AppDB = db): Promise<Episode | null> {
 }
 
 export async function startEpisode(
-  input: { kind: EpisodeKind; startDate: string; startPart: PartOfDay | null; endDate?: string | null; endPart?: PartOfDay | null },
+  input: {
+    kind: EpisodeKind;
+    startDate: string;
+    startPart: PartOfDay | null;
+    endDate?: string | null;
+    endPart?: PartOfDay | null;
+    locations?: string[];
+  },
   d: AppDB = db,
 ): Promise<Episode> {
   const now = nowIso();
@@ -50,6 +57,7 @@ export async function startEpisode(
     endDate: input.endDate ?? null,
     endPart: input.endPart ?? null,
     notes: '',
+    locations: input.locations ?? [],
     createdAt: now,
     updatedAt: now,
   };

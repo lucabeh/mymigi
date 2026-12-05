@@ -57,13 +57,13 @@ export function Journal() {
         </div>
         <div>
           <strong>{stats.headacheDays}</strong>
-          <span>Kopfschmerztage</span>
+          <span>Spannungs­kopfschmerz­tage</span>
         </div>
       </section>
       <p class="muted small stats-note">{MONTH.format(new Date(today))} bis heute. Eine Migräne über mehrere Tage zählt als eine Attacke.</p>
 
-      <button class="btn btn--ghost" onClick={() => openSheet({ type: 'retro' })}>
-        <Plus size={18} strokeWidth={1.6} /> Episode nachtragen
+      <button class="btn btn--ghost" onClick={() => openSheet({ type: 'retro' })} data-testid="retro">
+        <Plus size={18} strokeWidth={1.6} /> Migräne nachtragen
       </button>
 
       {j.loaded && items.length === 0 && (

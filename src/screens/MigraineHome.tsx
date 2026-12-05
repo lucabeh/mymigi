@@ -47,10 +47,9 @@ export function MigraineHome() {
           <span class="m-tile__label">Symptome</span>
           <span class="m-tile__tag">folgt</span>
         </button>
-        <button class="m-tile is-later" onClick={() => soon('Kopfkarte')}>
+        <button class="m-tile" onClick={() => openSheet({ type: 'head', episodeId: active?.id ?? null })} data-testid="m-head">
           <Crosshair size={34} strokeWidth={1.4} />
           <span class="m-tile__label">Kopfkarte</span>
-          <span class="m-tile__tag">folgt</span>
         </button>
         <button class="m-tile" onClick={() => openSheet({ type: 'intake', episodeId: active?.id ?? null })} data-testid="m-meds">
           <Pill size={34} strokeWidth={1.4} />

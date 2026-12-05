@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Sheet } from '../components/Sheet';
+import { TensionToggle } from '../components/TensionToggle';
+import { HeadMap } from '../components/HeadMap';
+import { locationSummary } from '../domain/head';
 import { TimePicker, type DateTime } from '../components/TimePicker';
 import { AutoText } from '../components/AutoText';
 import { Chips } from '../components/Chips';
@@ -51,11 +54,10 @@ import {
 } from '../domain/meds';
 import { formatLongDate } from '../lib/day';
 import { setMigraineMode, settings } from '../state/app';
-import { closeSheet, openSheet, sheet, type SheetRequest } from '../state/sheets';
+import { closeAllSheets, closeSheet, openSheet, sheet, type SheetRequest } from '../state/sheets';
 import { showToast } from '../state/toast';
 import { UNDO_WINDOW_MS } from '../db/softDelete';
 
-const KIND_OPTIONS = (['migraine', 'headache'] as const).map((k) => ({ value: k, label: KIND_LABEL[k] }));
 const REASON_OPTIONS = (Object.keys(REASON_LABEL) as IntakeReason[]).map((r) => ({ value: r, label: REASON_LABEL[r] }));
 const EFFECT_OPTIONS = EFFECT_LABELS.map((l, i) => ({ value: i, label: l }));
 const CATEGORY_OPTIONS = (Object.keys(CATEGORY_LABEL) as MedCategory[]).map((c) => ({ value: c, label: CATEGORY_LABEL[c] }));
@@ -98,6 +100,8 @@ function SheetSwitch({ req }: { req: SheetRequest }) {
       return <RetroSheet />;
     case 'pain':
       return <PainSheet episodeId={req.episodeId} />;
+    case 'head':
+      return <HeadSheet episodeId={req.episodeId} />;
     case 'intake':
       return <IntakeSheet episodeId={req.episodeId} />;
     case 'intakeEdit':
@@ -119,8 +123,9 @@ function StartEpisodeSheet({ kind: initialKind }: { kind: EpisodeKind }) {
   const [kind, setKind] = useState<EpisodeKind>(initialKind);
   const [when, setWhen] = useState<When>(nowWhen());
   const [pain, setPain] = useState<number | null>(null);
+  const [locations, setLocations] = useState<string[]>([]);
   async function save() {
-    const ep = await startEpisode({ kind, startDate: when.date, startPart: when.partOfDay });
+    const ep = await startEpisode({ kind, startDate: when.date, startPart: when.partOfDay, locations });
     if (pain !== null) await addPain({ intensity: pain, date: when.date, time: timeFor(when), partOfDay: when.partOfDay, episodeId: ep.id });
     showToast(`${KIND_LABEL[kind]} eingetragen. Alles weitere gehört jetzt dazu.`);
     if (pain !== null) afterPain(pain);
@@ -128,7 +133,7 @@ function StartEpisodeSheet({ kind: initialKind }: { kind: EpisodeKind }) {
   }
   return (
     <Sheet
-      title={kind === 'migraine' ? 'Ich habe Migräne' : 'Ich habe Kopfschmerzen'}
+      title="Ich habe Migräne"
       onClose={closeSheet}
       testId="sheet-start"
       footer={
@@ -137,11 +142,15 @@ function StartEpisodeSheet({ kind: initialKind }: { kind: EpisodeKind }) {
         </button>
       }
     >
-      <Chips label="Art" options={KIND_OPTIONS} value={kind} onChange={(k) => k && setKind(k)} />
+      <TensionToggle kind={kind} onChange={setKind} />
       <WhenPicker label="Seit wann" value={when} onChange={setWhen} />
       <div class="field-group">
         <p class="field-label">Wie stark gerade? (optional)</p>
         <PainScale value={pain} onChange={setPain} />
+      </div>
+      <div class="field-group">
+        <p class="field-label">Wo tut es weh? (optional)</p>
+        <HeadMap value={locations} onChange={setLocations} />
       </div>
     </Sheet>
   );
@@ -181,16 +190,17 @@ function RetroSheet() {
   const [start, setStart] = useState<When>({ date: nowWhen().date, partOfDay: null });
   const [end, setEnd] = useState<When>({ date: nowWhen().date, partOfDay: null });
   const [peak, setPeak] = useState<number | null>(null);
+  const [locations, setLocations] = useState<string[]>([]);
   const err = validateEpisode({ startDate: start.date, endDate: end.date });
   async function save() {
-    const ep = await startEpisode({ kind, startDate: start.date, startPart: start.partOfDay, endDate: end.date, endPart: end.partOfDay });
+    const ep = await startEpisode({ kind, startDate: start.date, startPart: start.partOfDay, endDate: end.date, endPart: end.partOfDay, locations });
     if (peak !== null) await addPain({ intensity: peak, date: start.date, time: null, partOfDay: start.partOfDay, episodeId: ep.id });
     showToast(`${KIND_LABEL[kind]} nachgetragen.`);
     closeSheet();
   }
   return (
     <Sheet
-      title="Nachtragen"
+      title="Migräne nachtragen"
       onClose={closeSheet}
       testId="sheet-retro"
       footer={
@@ -199,8 +209,8 @@ function RetroSheet() {
         </button>
       }
     >
-      <p class="muted small">Zum Beispiel „heute hatte ich Migräne“ – Beginn und Ende am selben Tag.</p>
-      <Chips label="Art" options={KIND_OPTIONS} value={kind} onChange={(k) => k && setKind(k)} />
+      <p class="muted small">Zum Beispiel „heute hatte ich Migräne“: Beginn und Ende am selben Tag.</p>
+      <TensionToggle kind={kind} onChange={setKind} />
       <WhenPicker
         label="Beginn"
         value={start}
@@ -214,6 +224,10 @@ function RetroSheet() {
       <div class="field-group">
         <p class="field-label">Stärkster Schmerz (optional)</p>
         <PainScale value={peak} onChange={setPeak} />
+      </div>
+      <div class="field-group">
+        <p class="field-label">Wo hat es weh getan? (optional)</p>
+        <HeadMap value={locations} onChange={setLocations} />
       </div>
     </Sheet>
   );
@@ -256,6 +270,46 @@ function PainSheet({ episodeId }: { episodeId: string | null }) {
           <WhenPicker value={when} onChange={setWhen} />
         </details>
       )}
+    </Sheet>
+  );
+}
+
+// ---------- Kopfkarte ----------
+
+function HeadSheet({ episodeId }: { episodeId: string | null }) {
+  const large = migraineMode();
+  const [value, setValue] = useState<string[] | null>(null);
+  const [epId, setEpId] = useState<string | null>(episodeId);
+  useEffect(() => {
+    (async () => {
+      const ep = episodeId ? await episodes().get(episodeId) : await getActiveEpisode();
+      setEpId(ep?.id ?? null);
+      setValue(ep?.locations ?? []);
+    })();
+  }, [episodeId]);
+  async function save() {
+    if (!value) return;
+    if (epId) await updateEpisode(epId, { locations: value });
+    else {
+      const w = nowWhen();
+      await startEpisode({ kind: 'migraine', startDate: w.date, startPart: w.partOfDay, locations: value });
+      showToast('Migräne beginnt jetzt – eingetragen.');
+    }
+    if (epId) showToast(value.length ? `Gespeichert: ${locationSummary(value)}` : 'Keine Stelle ausgewählt.');
+    closeSheet();
+  }
+  return (
+    <Sheet
+      title="Wo tut es weh?"
+      onClose={closeSheet}
+      testId="sheet-head"
+      footer={
+        <button class={'btn btn--wide' + (large ? ' btn--xl' : '')} disabled={!value} onClick={save} data-testid="save-head">
+          Speichern
+        </button>
+      }
+    >
+      {value && <HeadMap large={large} value={value} onChange={setValue} />}
     </Sheet>
   );
 }
@@ -406,13 +460,20 @@ function EpisodeSheet({ id }: { id: string }) {
             <span class="muted">Stärkster Wert</span> {peak} · {intensityLabel(peak)}
           </p>
         )}
+        <p>
+          <span class="muted">Wo</span>{' '}
+          {ep.locations?.length ? locationSummary(ep.locations) : <span class="muted">noch nicht angegeben</span>}
+        </p>
+        <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'head', episodeId: id }, { stack: true })} data-testid="edit-head">
+          Kopfkarte {ep.locations?.length ? 'ändern' : 'öffnen'}
+        </button>
       </div>
 
       <section class="sub">
         <div class="sub__head">
           <h3>Verlauf</h3>
           {!ep.endDate && (
-            <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'pain', episodeId: id })}>
+            <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'pain', episodeId: id }, { stack: true })}>
               Wie stark jetzt?
             </button>
           )}
@@ -447,7 +508,7 @@ function EpisodeSheet({ id }: { id: string }) {
       <section class="sub">
         <div class="sub__head">
           <h3>Medikamente</h3>
-          <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'intake', episodeId: id })}>
+          <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'intake', episodeId: id }, { stack: true })}>
             + Medikament
           </button>
         </div>
@@ -457,7 +518,7 @@ function EpisodeSheet({ id }: { id: string }) {
           <ul class="rows">
             {intakeList.map((i) => (
               <li key={i.id}>
-                <button class="rows__btn" onClick={() => openSheet({ type: 'intakeEdit', id: i.id })}>
+                <button class="rows__btn" onClick={() => openSheet({ type: 'intakeEdit', id: i.id }, { stack: true })}>
                   <span class="rows__main">
                     {meds.find((m) => m.id === i.medicationId)?.name ?? 'Medikament'}
                     {i.time ? <span class="muted small"> · {i.time}</span> : null}
@@ -471,11 +532,11 @@ function EpisodeSheet({ id }: { id: string }) {
       </section>
 
       <AutoText label="Notizen" multiline value={ep.notes ?? ''} onSave={(v) => updateEpisode(id, { notes: v })} />
-      <p class="muted small">Symptome, Kopfkarte und Selbsthilfe kommen im nächsten Schritt dazu.</p>
+      <p class="muted small">Symptome und Selbsthilfe kommen im nächsten Schritt dazu.</p>
 
       <details class="more">
         <summary>Angaben ändern oder löschen</summary>
-        <Chips label="Art" options={KIND_OPTIONS} value={ep.kind} onChange={(k) => k && set({ kind: k })} />
+        <TensionToggle kind={ep.kind} onChange={(k) => set({ kind: k })} />
         <WhenPicker label="Beginn" value={{ date: ep.startDate, partOfDay: ep.startPart }} onChange={(w) => set({ startDate: w.date, startPart: w.partOfDay })} />
         {ep.endDate ? (
           <>
@@ -485,7 +546,7 @@ function EpisodeSheet({ id }: { id: string }) {
             </button>
           </>
         ) : (
-          <button class="btn btn--ghost" onClick={() => openSheet({ type: 'endEpisode', episodeId: id })}>
+          <button class="btn btn--ghost" onClick={() => openSheet({ type: 'endEpisode', episodeId: id }, { stack: true })}>
             Ist vorbei – Ende eintragen
           </button>
         )}
@@ -493,7 +554,7 @@ function EpisodeSheet({ id }: { id: string }) {
           class="btn btn--ghost btn--danger-text"
           onClick={async () => {
             const undo = await softDeleteEpisode(id);
-            closeSheet();
+            closeAllSheets();
             undoToast(`${KIND_LABEL[ep.kind]} gelöscht.`, undo);
           }}
         >
@@ -577,7 +638,7 @@ function AskModeSheet() {
             class="btn"
             data-testid="ask-mode-yes"
             onClick={async () => {
-              closeSheet();
+              closeAllSheets();
               await setMigraineMode(true);
             }}
           >
@@ -597,7 +658,7 @@ function ExitMigraineSheet({ episodeId }: { episodeId: string }) {
       const now = new Date();
       await endEpisode(episodeId, stampNow(settings.value.dayStartHour, now).date, partOfDayAt(now));
     }
-    closeSheet();
+    closeAllSheets();
     await setMigraineMode(false);
   }
   return (

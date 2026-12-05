@@ -56,7 +56,8 @@ export function partOfDayForHour(h: number): PartOfDay {
 }
 
 export type EpisodeKind = 'migraine' | 'headache';
-export const KIND_LABEL: Record<EpisodeKind, string> = { migraine: 'Migräne', headache: 'Kopfschmerz' };
+/** Standard ist Migräne; „headache“ = von ihr als eher Spannungskopfschmerz markiert. */
+export const KIND_LABEL: Record<EpisodeKind, string> = { migraine: 'Migräne', headache: 'Spannungskopfschmerz' };
 
 export interface Episode {
   id: string;
@@ -67,6 +68,8 @@ export interface Episode {
   endDate: string | null;
   endPart: PartOfDay | null;
   notes?: string;
+  /** Schmerzorte (Kopfkarte), siehe domain/head.ts */
+  locations?: string[];
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;

@@ -2,6 +2,7 @@ import { ChevronRight, Pill, Plus } from 'lucide-preact';
 import { useJournal } from '../data/today';
 import { activeEpisode, episodeDayNumber, intensityBand, isLongRunning, KIND_LABEL, whenLabel } from '../domain/episodes';
 import { countMedDays, EFFECT_LABELS, overuseHint } from '../domain/meds';
+import { locationSummary } from '../domain/head';
 import { formatLongDate, greeting, logicalDate } from '../lib/day';
 import { persisted, setMigraineMode, settings } from '../state/app';
 import { go } from '../state/route';
@@ -36,6 +37,7 @@ export function Home() {
             {KIND_LABEL[active.kind]} · Tag {episodeDayNumber(active, today)}
           </p>
           <h2 class="card__title">Seit {whenLabel(active.startDate, active.startPart)}</h2>
+          {active.locations?.length ? <p class="location-line">{locationSummary(active.locations)}</p> : null}
 
           <div class="course-inline">
             {course.length === 0 ? (
@@ -100,17 +102,10 @@ export function Home() {
       </section>
 
       {!active && (
-        <section class="card">
-          <div class="action-grid">
-            <button class="tile" onClick={() => openSheet({ type: 'startEpisode', kind: 'migraine' })} data-testid="start-migraine">
-              Ich habe Migräne
-            </button>
-            <button class="tile" onClick={() => openSheet({ type: 'startEpisode', kind: 'headache' })} data-testid="start-headache">
-              Ich habe Kopfschmerzen
-            </button>
-          </div>
-          <button class="link" onClick={() => openSheet({ type: 'retro' })} data-testid="retro">
-            Heute oder früher Migräne gehabt? Nachtragen
+        <section class="start-row">
+          <button class="tile tile--wide" onClick={() => openSheet({ type: 'startEpisode', kind: 'migraine' })} data-testid="start-migraine">
+            Ich habe Migräne
+            <small>ohne dunkle Ansicht eintragen</small>
           </button>
         </section>
       )}

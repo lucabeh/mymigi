@@ -6,32 +6,37 @@ type Shape = { cx: number; cy: number; rx: number; ry: number; rot?: number };
 /** Antippbare Flächen. Bildschirm-links = ihre linke Seite (vorne wie im Spiegel, hinten von hinten gesehen). */
 const SHAPES: Record<HeadView, Record<string, Shape>> = {
   front: {
-    top: { cx: 120, cy: 46, rx: 46, ry: 19 },
-    forehead_l: { cx: 92, cy: 77, rx: 19, ry: 13 },
-    forehead_c: { cx: 120, cy: 74, rx: 12, ry: 13 },
-    forehead_r: { cx: 148, cy: 77, rx: 19, ry: 13 },
-    temple_l: { cx: 64, cy: 102, rx: 12, ry: 21 },
-    temple_r: { cx: 176, cy: 102, rx: 12, ry: 21 },
-    eye_l: { cx: 96, cy: 110, rx: 17, ry: 11 },
-    eye_r: { cx: 144, cy: 110, rx: 17, ry: 11 },
-    jaw_l: { cx: 82, cy: 160, rx: 15, ry: 22, rot: -28 },
-    jaw_r: { cx: 158, cy: 160, rx: 15, ry: 22, rot: 28 },
+    top: { cx: 120, cy: 44, rx: 44, ry: 17 },
+    forehead_l: { cx: 94, cy: 74, rx: 18, ry: 12 },
+    forehead_c: { cx: 120, cy: 70, rx: 11, ry: 13 },
+    forehead_r: { cx: 146, cy: 74, rx: 18, ry: 12 },
+    temple_l: { cx: 67, cy: 100, rx: 11, ry: 19 },
+    temple_r: { cx: 173, cy: 100, rx: 11, ry: 19 },
+    eye_l: { cx: 97, cy: 106, rx: 16, ry: 10 },
+    eye_r: { cx: 143, cy: 106, rx: 16, ry: 10 },
+    jaw_l: { cx: 82, cy: 156, rx: 12, ry: 22, rot: -32 },
+    jaw_r: { cx: 158, cy: 156, rx: 12, ry: 22, rot: 32 },
   },
   back: {
-    top: { cx: 120, cy: 46, rx: 46, ry: 19 },
-    occiput_l: { cx: 97, cy: 126, rx: 23, ry: 28 },
-    occiput_r: { cx: 143, cy: 126, rx: 23, ry: 28 },
-    neck_l: { cx: 109, cy: 210, rx: 11, ry: 19 },
-    neck_r: { cx: 131, cy: 210, rx: 11, ry: 19 },
-    shoulder_l: { cx: 56, cy: 246, rx: 38, ry: 15, rot: 14 },
-    shoulder_r: { cx: 184, cy: 246, rx: 38, ry: 15, rot: -14 },
+    top: { cx: 120, cy: 44, rx: 44, ry: 17 },
+    occiput_l: { cx: 99, cy: 132, rx: 21, ry: 24 },
+    occiput_r: { cx: 141, cy: 132, rx: 21, ry: 24 },
+    neck_l: { cx: 112, cy: 208, rx: 8, ry: 17 },
+    neck_r: { cx: 128, cy: 208, rx: 8, ry: 17 },
+    shoulder_l: { cx: 68, cy: 253, rx: 30, ry: 11, rot: -17 },
+    shoulder_r: { cx: 172, cy: 253, rx: 30, ry: 11, rot: 17 },
   },
 };
 
-const HEAD =
-  'M120 26 C161 26 184 58 184 100 C184 129 178 151 166 167 C154 183 138 193 120 193 C102 193 86 183 74 167 C62 151 56 129 56 100 C56 58 79 26 120 26 Z';
-const BODY =
-  'M100 186 L98 218 C86 227 50 230 30 246 C18 256 14 272 14 292 M140 186 L142 218 C154 227 190 230 210 246 C222 256 226 272 226 292';
+/** Büste: Hals mit Trapezmuskel, Schultern laufen sanft aus. */
+const BUST =
+  'M103 182 C104 196 103 210 100 222 C88 232 70 238 50 244 C30 250 18 264 14 296 L226 296 C222 264 210 250 190 244 C170 238 152 232 140 222 C137 210 136 196 137 182 Z';
+/** Kopf vorne: schmaler werdender Kiefer, sanftes Kinn. */
+const HEAD_FRONT =
+  'M120 24 C157 24 180 52 180 94 C180 118 177 136 170 152 C162 170 148 186 133 194 C128 197 124 198 120 198 C116 198 112 197 107 194 C92 186 78 170 70 152 C63 136 60 118 60 94 C60 52 83 24 120 24 Z';
+/** Kopf hinten: rund, Haaransatz im Nacken. */
+const HEAD_BACK =
+  'M120 24 C157 24 180 52 180 96 C180 128 172 156 158 172 C148 183 135 188 120 188 C105 188 92 183 82 172 C68 156 60 128 60 96 C60 52 83 24 120 24 Z';
 
 export function HeadMap({ value, onChange, large }: { value: string[]; onChange: (v: string[]) => void; large?: boolean }) {
   const [view, setView] = useState<HeadView>('front');
@@ -49,28 +54,42 @@ export function HeadMap({ value, onChange, large }: { value: string[]; onChange:
         ))}
       </div>
 
-      <svg viewBox="0 0 240 292" class="headmap__svg" role="group" aria-label={view === 'front' ? 'Kopf von vorne, wie im Spiegel' : 'Kopf von hinten'}>
+      <svg viewBox="0 0 240 296" class="headmap__svg" role="group" aria-label={view === 'front' ? 'Kopf von vorne, wie im Spiegel' : 'Kopf von hinten'}>
         <defs>
-          <radialGradient id="skin" cx="50%" cy="38%" r="70%">
+          <radialGradient id="skin" cx="45%" cy="35%" r="75%">
             <stop offset="0" stop-color="var(--hm-skin-1)" />
             <stop offset="1" stop-color="var(--hm-skin-2)" />
           </radialGradient>
+          <linearGradient id="skin2" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="var(--hm-skin-2)" />
+            <stop offset="1" stop-color="var(--hm-skin-1)" stop-opacity="0.4" />
+          </linearGradient>
         </defs>
-        <path d={BODY} class="hm-line" fill="none" />
-        <ellipse cx="55" cy="110" rx="7" ry="15" class="hm-ear" />
-        <ellipse cx="185" cy="110" rx="7" ry="15" class="hm-ear" />
-        <path d={HEAD} fill="url(#skin)" class="hm-line" />
+        <path d={BUST} fill="url(#skin2)" class="hm-line" />
+        {view === 'front' && (
+          <>
+            <path d="M60 98 C52 96 50 108 53 118 C55 126 60 128 63 126" class="hm-ear" />
+            <path d="M180 98 C188 96 190 108 187 118 C185 126 180 128 177 126" class="hm-ear" />
+          </>
+        )}
+        {view === 'back' && (
+          <>
+            <path d="M61 100 C53 98 51 110 54 120 C56 127 60 129 63 127" class="hm-ear" />
+            <path d="M179 100 C187 98 189 110 186 120 C184 127 180 129 177 127" class="hm-ear" />
+          </>
+        )}
+        <path d={view === 'front' ? HEAD_FRONT : HEAD_BACK} fill="url(#skin)" class="hm-line" />
         {view === 'front' ? (
           <g class="hm-face" aria-hidden="true">
-            {/* ruhige, geschlossene Augen – bewusst kein Mund, kein Gesichtsausdruck */}
-            <path d="M84 111 Q96 117 108 111" />
-            <path d="M132 111 Q144 117 156 111" />
-            <path d="M120 116 L117 140 Q120 143 124 141" />
+            {/* ruhig, geschlossene Augen – bewusst ohne Mund und ohne Ausdruck */}
+            <path d="M85 107 Q97 113 109 107" />
+            <path d="M131 107 Q143 113 155 107" />
+            <path d="M120 112 C119 122 117 130 116 136 C118 138 122 138 124 137" />
           </g>
         ) : (
           <g class="hm-face" aria-hidden="true">
-            <path d="M74 80 Q120 60 166 80" />
-            <path d="M120 150 L120 186" />
+            <path d="M96 176 C104 184 136 184 144 176" />
+            <path d="M120 226 L120 260" class="hm-spine" />
           </g>
         )}
         {Object.entries(SHAPES[view]).map(([id, s]) => {

@@ -13,9 +13,40 @@ export const PART_LABEL: Record<PartOfDay, string> = {
   nachts: 'Nachts',
 };
 
+/** Uhrzeiten zu den Abschnitten (nachts = nach 22 Uhr bis zum Tageswechsel). */
+export const PART_HOURS: Record<PartOfDay, string> = {
+  morgens: '4–9 Uhr',
+  vormittags: '9–12 Uhr',
+  mittags: '12–14 Uhr',
+  nachmittags: '14–18 Uhr',
+  abends: '18–22 Uhr',
+  nachts: 'ab 22 Uhr',
+};
+
+const WEEKDAY = new Intl.DateTimeFormat('de-DE', { weekday: 'long' });
+const WEEKDAY_SHORT = new Intl.DateTimeFormat('de-DE', { weekday: 'short' });
+const DAY_MONTH = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long' });
+
+/**
+ * Eindeutige Beschreibung von Tag + Abschnitt.
+ * „nachts“ gehört zum logischen Tag davor: Samstag, nachts = Nacht von Samstag auf Sonntag.
+ */
+export function whenLabel(date: string, part: PartOfDay | null, opts: { withDate?: boolean } = {}): string {
+  const d = parseIsoDate(date);
+  const day = opts.withDate ? `${WEEKDAY.format(d)}, ${DAY_MONTH.format(d)}` : WEEKDAY.format(d);
+  if (part === 'nachts') {
+    const next = parseIsoDate(addDays(date, 1));
+    return `Nacht von ${WEEKDAY_SHORT.format(d).replace('.', '')} auf ${WEEKDAY_SHORT.format(next).replace('.', '')}` +
+      (opts.withDate ? ` (${DAY_MONTH.format(d)})` : '');
+  }
+  return part ? `${day}, ${PART_LABEL[part].toLowerCase()}` : day;
+}
+
 /** Tagesabschnitt zu einer Uhrzeit. 22–4 Uhr = nachts. */
 export function partOfDayAt(at: Date): PartOfDay {
-  const h = at.getHours();
+  return partOfDayForHour(at.getHours());
+}
+export function partOfDayForHour(h: number): PartOfDay {
   if (h >= 4 && h < 9) return 'morgens';
   if (h >= 9 && h < 12) return 'vormittags';
   if (h >= 12 && h < 14) return 'mittags';

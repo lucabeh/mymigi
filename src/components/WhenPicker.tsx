@@ -1,4 +1,4 @@
-import { PARTS_OF_DAY, PART_LABEL, type PartOfDay } from '../domain/episodes';
+import { PARTS_OF_DAY, PART_HOURS, PART_LABEL, whenLabel, type PartOfDay } from '../domain/episodes';
 import { Chips } from './Chips';
 
 export interface When {
@@ -6,7 +6,7 @@ export interface When {
   partOfDay: PartOfDay | null;
 }
 
-const PART_OPTIONS = PARTS_OF_DAY.map((p) => ({ value: p, label: PART_LABEL[p] }));
+const PART_OPTIONS = PARTS_OF_DAY.map((p) => ({ value: p, label: PART_LABEL[p], hint: PART_HOURS[p] }));
 
 /** Datum + grober Tagesabschnitt (keine Pflicht-Uhrzeit). */
 export function WhenPicker({ value, onChange, label = 'Wann' }: { value: When; onChange: (w: When) => void; label?: string }) {
@@ -30,6 +30,7 @@ export function WhenPicker({ value, onChange, label = 'Wann' }: { value: When; o
         allowNone
         onChange={(p) => onChange({ ...value, partOfDay: p })}
       />
+      {value.partOfDay === 'nachts' && <p class="when__hint">= {whenLabel(value.date, 'nachts')}</p>}
     </fieldset>
   );
 }

@@ -20,13 +20,21 @@ test('Migräne starten → Schmerz → Medikament → Wirkung später → beende
   await page.getByTestId('sheet-intake').getByRole('radio', { name: 'Naproxen' }).click();
   await page.getByTestId('sheet-intake').getByPlaceholder('z. B. 500 mg').fill('500 mg');
   await page.getByTestId('save-intake').click();
-  await expect(page.getByRole('button', { name: /Naproxen · 500 mg/ })).toBeVisible();
+  const napro = page.getByTestId('active-episode').getByRole('button', { name: /Naproxen/ });
+  await expect(napro).toContainText('Wirkung ergänzen');
+  await expect(page.getByTestId('active-episode')).toContainText('5→4'); // Verlauf 5 → 4
 
   // Wirkung später ergänzen
-  await page.getByRole('button', { name: /Naproxen · 500 mg/ }).click();
+  await napro.click();
+  await expect(page.getByTestId('sheet-intake-edit')).toContainText('500 mg');
   await page.getByTestId('sheet-intake-edit').getByRole('radio', { name: 'gut' }).click();
   await page.getByTestId('sheet-intake-edit').getByRole('button', { name: 'Schließen' }).click();
-  await expect(page.getByRole('button', { name: /Naproxen · 500 mg/ })).toContainText('gut');
+  await expect(napro).toContainText('gut');
+
+  // Zusammenfassung zeigt Verlauf
+  await page.getByTestId('episode-summary').click();
+  await expect(page.getByTestId('sheet-episode')).toContainText('Stärkster Wert 5');
+  await page.getByTestId('sheet-episode').getByRole('button', { name: 'Schließen' }).click();
 
   // Beenden
   await page.getByTestId('end-episode').click();
@@ -45,7 +53,8 @@ test('Migräne starten → Schmerz → Medikament → Wirkung später → beende
   await page.getByTestId('journal-episode').click();
   await expect(page.getByTestId('sheet-episode').getByLabel('Notizen')).toHaveValue('Nach dem Sport');
 
-  // Löschen mit Rückgängig
+  // Löschen mit Rückgängig (unter „Angaben ändern“)
+  await page.getByTestId('sheet-episode').getByText('Angaben ändern oder löschen').click();
   await page.getByTestId('sheet-episode').getByRole('button', { name: 'Episode löschen' }).click();
   await expect(page.getByTestId('journal-episode')).toHaveCount(0);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
@@ -65,15 +74,16 @@ test('Starker Schmerz FRAGT nach dem Migräne-Modus, wechselt aber nie selbst', 
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'day');
 });
 
-test('Migräne-Modus: ein Tipp genügt, Episode startet automatisch, Beenden fragt nach', async ({ page }) => {
+test('Migräne-Modus: Strahl + Speichern, Episode startet automatisch, Beenden fragt nach', async ({ page }) => {
   await page.goto('./');
   await page.getByTestId('migraine-on').click();
   await page.getByTestId('m-pain').click();
-  await page.getByTestId('sheet-pain').getByRole('radio', { name: /^7 –/ }).click(); // speichert sofort
+  await page.getByTestId('sheet-pain').getByRole('radio', { name: /^7 –/ }).click();
+  await page.getByTestId('save-pain').click();
   await expect(page.getByTestId('m-status')).toContainText('Migräne, Tag 1 · zuletzt 7');
 
   await page.getByTestId('m-meds').click();
-  await page.getByTestId('sheet-intake').getByRole('button', { name: 'Sumatriptan' }).click();
+  await page.getByTestId('sheet-intake').getByRole('button', { name: 'Eletriptan' }).click();
   await page.getByTestId('m-save').click();
   await expect(page.getByText(/Alles ist gespeichert: Schmerz 7, 1 Medikament/)).toBeVisible();
 
@@ -84,7 +94,8 @@ test('Migräne-Modus: ein Tipp genügt, Episode startet automatisch, Beenden fra
   await page.getByTestId('migraine-off').click();
   await page.getByTestId('exit-keep').click(); // läuft noch
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'day');
-  await expect(page.getByTestId('active-episode')).toContainText('stärkster Wert 7');
+  await expect(page.getByTestId('active-episode')).toContainText('7');
+  await expect(page.getByTestId('active-episode')).toContainText('Eletriptan');
 });
 
 test('Nachtragen: „heute hatte ich Migräne“ und eigenes Medikament anlegen', async ({ page }) => {
@@ -98,8 +109,21 @@ test('Nachtragen: „heute hatte ich Migräne“ und eigenes Medikament anlegen'
 
   await page.getByRole('navigation').getByRole('button', { name: 'Einstellungen' }).click();
   await page.getByTestId('add-med').click();
-  await page.getByTestId('med-name').fill('Eletriptan');
+  await page.getByTestId('med-name').fill('Zolmitriptan');
   await page.getByTestId('sheet-med').getByRole('radio', { name: 'Triptan' }).click();
   await page.getByTestId('save-med').click();
-  await expect(page.getByRole('button', { name: /Eletriptan/ })).toContainText('Triptan');
+  await expect(page.getByRole('button', { name: /Zolmitriptan/ })).toContainText('Triptan');
+});
+
+test('Schmerz-Strahl lässt sich durch Tippen auf den Strahl bedienen; „nachts“ wird erklärt', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('start-migraine').click();
+  const bar = page.getByTestId('sheet-start').getByRole('slider', { name: 'Schmerzstärke' });
+  const box = (await bar.boundingBox())!;
+  await page.mouse.click(box.x + box.width * (8.5 / 11), box.y + box.height / 2);
+  await expect(bar).toHaveAttribute('aria-valuenow', '8');
+  await page.getByTestId('sheet-start').getByRole('radio', { name: /Vormittags/ }).click();
+  await expect(page.getByTestId('sheet-start')).not.toContainText('= Nacht von');
+  await page.getByTestId('sheet-start').getByRole('radio', { name: /Nachts/ }).click();
+  await expect(page.getByTestId('sheet-start')).toContainText('= Nacht von');
 });

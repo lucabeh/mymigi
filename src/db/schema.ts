@@ -1,5 +1,5 @@
 import type { Transaction } from 'dexie';
-import { seedCatalogs } from './seed';
+import { adjustMedicationsV3, seedCatalogs } from './seed';
 
 /**
  * Versioniertes Datenbankschema.
@@ -90,6 +90,12 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
     version: 2,
     stores: { painEntries: 'id, date, episodeId' },
     upgrade: (tx) => seedCatalogs(tx),
+  },
+  {
+    // Medikamentenliste: Naproxen, Ibuprofen, Eletriptan
+    version: 3,
+    stores: {},
+    upgrade: (tx) => adjustMedicationsV3(tx),
   },
 ];
 

@@ -46,12 +46,12 @@ describe('Episoden-Ablauf', () => {
 
   it('Medikamentenliste: eigenes hinzufügen, ausblenden', async () => {
     const db = fresh();
-    const m = await saveMedication({ name: ' Eletriptan ', category: 'triptan' }, db);
-    expect(m.name).toBe('Eletriptan');
-    expect((await listMedications(db)).at(-1)?.name).toBe('Eletriptan');
+    const m = await saveMedication({ name: ' Zolmitriptan ', category: 'triptan' }, db);
+    expect(m.name).toBe('Zolmitriptan');
+    expect((await listMedications(db)).at(-1)?.name).toBe('Zolmitriptan');
     await saveMedication({ id: m.id, name: m.name, hidden: true }, db);
-    expect((await listMedications(db)).map((x) => x.name)).not.toContain('Eletriptan');
-    expect((await listMedications(db, true)).map((x) => x.name)).toContain('Eletriptan');
+    expect((await listMedications(db)).map((x) => x.name)).not.toContain('Zolmitriptan');
+    expect((await listMedications(db, true)).map((x) => x.name)).toContain('Zolmitriptan');
   });
 
   it('„jetzt“ um 00:40 gehört zum Vortag, Tagesabschnitt nachts', () => {

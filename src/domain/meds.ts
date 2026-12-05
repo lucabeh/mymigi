@@ -56,10 +56,11 @@ export interface MedIntake {
 export const DEFAULT_MEDICATIONS: Pick<Medication, 'name' | 'category'>[] = [
   { name: 'Naproxen', category: 'simple' },
   { name: 'Ibuprofen', category: 'simple' },
-  { name: 'Paracetamol', category: 'simple' },
-  { name: 'Sumatriptan', category: 'triptan' },
-  { name: 'Rizatriptan', category: 'triptan' },
+  { name: 'Eletriptan', category: 'triptan' },
 ];
+
+/** Früher vorbelegt, von ihr nicht genutzt (werden in Version 3 entfernt bzw. ausgeblendet). */
+export const REMOVED_DEFAULTS = ['Paracetamol', 'Sumatriptan', 'Rizatriptan'];
 
 // ---------- Übergebrauch (ICHD-3, 8.2) ----------
 // Triptane / Kombinationspräparate: an ≥10 Tagen pro Monat

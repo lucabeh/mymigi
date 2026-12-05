@@ -1,14 +1,6 @@
-import { Activity, Pill, Plus } from 'lucide-preact';
+import { ChevronRight, Pill, Plus } from 'lucide-preact';
 import { useJournal } from '../data/today';
-import {
-  activeEpisode,
-  episodeDayNumber,
-  intensityLabel,
-  isLongRunning,
-  KIND_LABEL,
-  PART_LABEL,
-  peakIntensity,
-} from '../domain/episodes';
+import { activeEpisode, episodeDayNumber, intensityBand, isLongRunning, KIND_LABEL, whenLabel } from '../domain/episodes';
 import { countMedDays, EFFECT_LABELS, overuseHint } from '../domain/meds';
 import { formatLongDate, greeting, logicalDate } from '../lib/day';
 import { persisted, setMigraineMode, settings } from '../state/app';
@@ -21,12 +13,14 @@ export function Home() {
   const j = useJournal();
   const active = activeEpisode(j.episodes);
   const medName = (id: string) => j.meds.find((m) => m.id === id)?.name ?? 'Medikament';
-  const todayIntakes = j.intakes.filter((i) => i.date === today).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+  const todayIntakes = j.intakes.filter((i) => i.date === today && (!active || i.episodeId !== active.id)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
   const monthStart = today.slice(0, 8) + '01';
   const hint = overuseHint(countMedDays(j.intakes, j.meds, monthStart, today));
-  const lastPain = active
-    ? j.pains.filter((p) => p.episodeId === active.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]
-    : undefined;
+  // Verlauf der laufenden Episode (die letzten fünf Werte)
+  const course = active
+    ? j.pains.filter((p) => p.episodeId === active.id).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)).slice(-5)
+    : [];
+  const epIntakes = active ? j.intakes.filter((i) => i.episodeId === active.id) : [];
 
   return (
     <div class="page">
@@ -41,29 +35,52 @@ export function Home() {
           <p class="kicker">
             {KIND_LABEL[active.kind]} · Tag {episodeDayNumber(active, today)}
           </p>
-          <h2 class="card__title">
-            Seit {formatLongDate(active.startDate).split(',')[0]}
-            {active.startPart ? `, ${PART_LABEL[active.startPart].toLowerCase()}` : ''}
-          </h2>
-          <p class="muted small">
-            {lastPain
-              ? `Zuletzt: ${lastPain.intensity} (${intensityLabel(lastPain.intensity)}) · stärkster Wert ${peakIntensity(j.pains, active.id)}`
-              : 'Noch kein Schmerz-Wert eingetragen.'}
-          </p>
+          <h2 class="card__title">Seit {whenLabel(active.startDate, active.startPart)}</h2>
+
+          <div class="course-inline">
+            {course.length === 0 ? (
+              <span class="muted small">Noch kein Schmerz-Wert.</span>
+            ) : (
+              course.map((p, k) => (
+                <span key={p.id} class="course-inline__step">
+                  {k > 0 && <span class="muted">→</span>}
+                  <span class={`dot band-${intensityBand(p.intensity)}`} />
+                  {p.intensity}
+                </span>
+              ))
+            )}
+            <button class="link small" onClick={() => openSheet({ type: 'pain', episodeId: active.id })} data-testid="add-pain">
+              Wie stark jetzt?
+            </button>
+          </div>
+
+          {epIntakes.length > 0 && (
+            <ul class="rows">
+              {epIntakes.map((i) => (
+                <li key={i.id}>
+                  <button class="rows__btn" onClick={() => openSheet({ type: 'intakeEdit', id: i.id })}>
+                    <span class="rows__main">
+                      {medName(i.medicationId)}
+                      {i.time ? <span class="muted small"> · {i.time}</span> : null}
+                    </span>
+                    <span class="muted small">{i.effect === null ? 'Wirkung ergänzen' : EFFECT_LABELS[i.effect]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
           {isLongRunning(active, today) && (
             <p class="notice-inline">
               Läuft die Episode noch? Wenn eine Migräne länger als 72 Stunden anhält, ist ärztlicher Rat sinnvoll.
             </p>
           )}
           <div class="action-row">
-            <button class="pill" onClick={() => openSheet({ type: 'pain', episodeId: active.id })} data-testid="add-pain">
-              <Activity size={18} strokeWidth={1.6} /> Schmerz
-            </button>
             <button class="pill" onClick={() => openSheet({ type: 'intake', episodeId: active.id })} data-testid="add-intake">
               <Pill size={18} strokeWidth={1.6} /> Medikament
             </button>
-            <button class="pill" onClick={() => openSheet({ type: 'episode', id: active.id })}>
-              Details
+            <button class="pill" onClick={() => openSheet({ type: 'episode', id: active.id })} data-testid="episode-summary">
+              Zusammenfassung <ChevronRight size={16} strokeWidth={1.6} />
             </button>
           </div>
           <button class="btn btn--wide" onClick={() => openSheet({ type: 'endEpisode', episodeId: active.id })} data-testid="end-episode">
@@ -106,7 +123,7 @@ export function Home() {
           </button>
         </div>
         {todayIntakes.length === 0 ? (
-          <p class="muted small">Heute noch keine Medikamente eingetragen.</p>
+          <p class="muted small">{active ? 'Sonst heute keine Medikamente.' : 'Heute noch keine Medikamente eingetragen.'}</p>
         ) : (
           <ul class="rows">
             {todayIntakes.map((i) => (

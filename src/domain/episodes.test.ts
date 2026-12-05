@@ -9,6 +9,7 @@ import {
   partOfDayAt,
   peakIntensity,
   validateEpisode,
+  whenLabel,
   type Episode,
   type PainEntry,
 } from './episodes';
@@ -93,5 +94,14 @@ describe('Skala und Tagesabschnitte', () => {
     });
     expect(peakIntensity([p('1', 4), p('2', 8), p('3', 9, 'x'), { ...p('4', 10), deletedAt: 'x' }], 'e')).toBe(8);
     expect(peakIntensity([], 'e')).toBeNull();
+  });
+});
+
+describe('Eindeutige Zeitangaben', () => {
+  it('„Samstag, nachts“ ist die Nacht von Samstag auf Sonntag', () => {
+    expect(whenLabel('2026-12-05', 'nachts')).toBe('Nacht von Sa auf So');
+    expect(whenLabel('2026-12-05', 'vormittags')).toBe('Samstag, vormittags');
+    expect(whenLabel('2026-12-05', null)).toBe('Samstag');
+    expect(whenLabel('2026-12-05', 'abends', { withDate: true })).toBe('Samstag, 5. Dezember, abends');
   });
 });

@@ -1,5 +1,5 @@
 interface Props<T extends string | number> {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; hint?: string }[];
   value: T | null;
   onChange: (v: T | null) => void;
   label: string;
@@ -23,6 +23,7 @@ export function Chips<T extends string | number>({ options, value, onChange, lab
             onClick={() => onChange(on && allowNone ? null : o.value)}
           >
             {o.label}
+            {o.hint && <small>{o.hint}</small>}
           </button>
         );
       })}

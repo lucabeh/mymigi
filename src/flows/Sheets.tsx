@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Sheet } from '../components/Sheet';
+import { TimePicker, type DateTime } from '../components/TimePicker';
 import { AutoText } from '../components/AutoText';
 import { Chips } from '../components/Chips';
 import { PainScale } from '../components/PainScale';
@@ -28,8 +29,12 @@ import {
   KIND_LABEL,
   PART_LABEL,
   STRONG_PAIN,
+  intensityBand,
   intensityLabel,
   partOfDayAt,
+  partOfDayForHour,
+  whenLabel,
+  type PartOfDay,
   validateEpisode,
   type Episode,
   type EpisodeKind,
@@ -220,39 +225,48 @@ function PainSheet({ episodeId }: { episodeId: string | null }) {
   const large = migraineMode();
   const [value, setValue] = useState<number | null>(null);
   const [when, setWhen] = useState<When>(nowWhen());
-  async function save(n: number) {
+  async function save() {
+    if (value === null) return;
     let epId = episodeId;
     if (!epId) {
-      // Im Migräne-Modus ohne laufende Episode: Migräne beginnt jetzt.
+      // Ohne laufende Episode: Migräne beginnt jetzt.
       const active = await getActiveEpisode();
       epId = active?.id ?? (await startEpisode({ kind: 'migraine', startDate: when.date, startPart: when.partOfDay })).id;
       if (!active) showToast('Migräne beginnt jetzt – eingetragen.');
-    }
-    await addPain({ intensity: n, date: when.date, time: timeFor(when), partOfDay: when.partOfDay, episodeId: epId });
-    if (episodeId) showToast(`Schmerz ${n} gespeichert.`);
-    afterPain(n);
+      else showToast(`Schmerz ${value} gespeichert.`);
+    } else showToast(`Schmerz ${value} gespeichert.`);
+    await addPain({ intensity: value, date: when.date, time: timeFor(when), partOfDay: when.partOfDay, episodeId: epId });
+    afterPain(value);
   }
   return (
     <Sheet
-      title="Wie stark ist der Schmerz?"
+      title={episodeId || large ? 'Wie stark ist es jetzt?' : 'Wie stark ist der Schmerz?'}
       onClose={closeSheet}
       testId="sheet-pain"
       footer={
-        large ? undefined : (
-          <button class="btn btn--wide" disabled={value === null} onClick={() => value !== null && save(value)} data-testid="save-pain">
-            Speichern
-          </button>
-        )
+        <button class={'btn btn--wide' + (large ? ' btn--xl' : '')} disabled={value === null} onClick={save} data-testid="save-pain">
+          Speichern
+        </button>
       }
     >
-      {/* Im Migräne-Modus speichert ein Tipp sofort – so wenig Schritte wie möglich. */}
-      <PainScale large={large} value={value} onChange={(n) => (large ? save(n) : setValue(n))} />
-      {!large && <WhenPicker value={when} onChange={setWhen} />}
+      <PainScale large={large} value={value} onChange={setValue} />
+      {!large && (
+        <details class="more">
+          <summary>Nicht jetzt, sondern früher?</summary>
+          <WhenPicker value={when} onChange={setWhen} />
+        </details>
+      )}
     </Sheet>
   );
 }
 
 // ---------- Medikament eintragen ----------
+
+const nowDateTime = (): DateTime => {
+  const s = stampNow(settings.value.dayStartHour);
+  return { date: s.date, time: s.time ?? '' };
+};
+const partForTime = (t: string): PartOfDay | null => (t ? partOfDayForHour(Number(t.slice(0, 2))) : null);
 
 function IntakeSheet({ episodeId }: { episodeId: string | null }) {
   const large = migraineMode();
@@ -260,13 +274,13 @@ function IntakeSheet({ episodeId }: { episodeId: string | null }) {
   const [medId, setMedId] = useState<string | null>(null);
   const [dose, setDose] = useState('');
   const [reason, setReason] = useState<IntakeReason>(episodeId || large ? 'migraine' : 'headache');
-  const [when, setWhen] = useState<When>(nowWhen());
+  const [at, setAt] = useState<DateTime>(nowDateTime());
 
   async function save(id = medId, d = dose) {
     if (!id) return;
     let epId = episodeId;
     if (!epId && reason === 'migraine') epId = (await getActiveEpisode())?.id ?? null;
-    await addIntake({ medicationId: id, dose: d.trim(), reason, date: when.date, time: timeFor(when), partOfDay: when.partOfDay, episodeId: epId });
+    await addIntake({ medicationId: id, dose: d.trim(), reason, date: at.date, time: at.time || null, partOfDay: partForTime(at.time), episodeId: epId });
     const name = meds.find((m) => m.id === id)?.name ?? 'Medikament';
     showToast(`${name} eingetragen. Die Wirkung kannst du später ergänzen.`);
     closeSheet();
@@ -308,12 +322,12 @@ function IntakeSheet({ episodeId }: { episodeId: string | null }) {
           setDose(meds.find((m) => m.id === id)?.usualDose ?? '');
         }}
       />
+      <TimePicker value={at} onChange={setAt} />
       <label class="field">
         <span>Dosis (wie verordnet, optional)</span>
         <input class="input" value={dose} placeholder="z. B. 500 mg" onInput={(e) => setDose((e.currentTarget as HTMLInputElement).value)} />
       </label>
       <Chips label="Grund" options={REASON_OPTIONS} value={reason} onChange={(r) => r && setReason(r)} />
-      <WhenPicker value={when} onChange={setWhen} />
     </Sheet>
   );
 }
@@ -340,9 +354,9 @@ function IntakeEditSheet({ id }: { id: string }) {
       <AutoText label="Nebenwirkungen" multiline value={intake.sideEffects} placeholder="z. B. müde, Engegefühl …" onSave={(v) => set({ sideEffects: v })} />
       <AutoText label="Dosis" value={intake.dose} onSave={(v) => set({ dose: v })} />
       <Chips label="Grund" options={REASON_OPTIONS} value={intake.reason} onChange={(r) => r && set({ reason: r })} />
-      <WhenPicker
-        value={{ date: intake.date, partOfDay: (intake.partOfDay as When['partOfDay']) ?? null }}
-        onChange={(w) => set({ date: w.date, partOfDay: w.partOfDay, time: null })}
+      <TimePicker
+        value={{ date: intake.date, time: intake.time ?? '' }}
+        onChange={(v) => set({ date: v.date, time: v.time || null, partOfDay: partForTime(v.time) })}
       />
       <p class="muted small">Änderungen werden sofort gespeichert.</p>
       <button
@@ -359,12 +373,12 @@ function IntakeEditSheet({ id }: { id: string }) {
   );
 }
 
-// ---------- Episode im Detail (alles nachtragbar) ----------
+// ---------- Episode im Detail: erst Zusammenfassung, dann Ändern ----------
 
 function EpisodeSheet({ id }: { id: string }) {
   const ep = useLive(() => episodes().get(id), [id], undefined as Episode | undefined);
   const painList = useLive(
-    async () => (await allPains()).filter((p) => p.episodeId === id).sort((a, b) => (a.date + (a.time ?? '') < b.date + (b.time ?? '') ? -1 : 1)),
+    async () => (await allPains()).filter((p) => p.episodeId === id).sort((a, b) => (a.date + (a.time ?? '') + a.createdAt < b.date + (b.time ?? '') + b.createdAt ? -1 : 1)),
     [id],
     [] as PainEntry[],
   );
@@ -376,57 +390,57 @@ function EpisodeSheet({ id }: { id: string }) {
     if (validateEpisode(next)) return showToast('Das Ende kann nicht vor dem Beginn liegen.');
     return updateEpisode(id, patch);
   };
+  const peak = painList.length ? Math.max(...painList.map((p) => p.intensity)) : null;
   return (
     <Sheet title={KIND_LABEL[ep.kind]} onClose={closeSheet} testId="sheet-episode">
-      <Chips label="Art" options={KIND_OPTIONS} value={ep.kind} onChange={(k) => k && set({ kind: k })} />
-      <WhenPicker label="Beginn" value={{ date: ep.startDate, partOfDay: ep.startPart }} onChange={(w) => set({ startDate: w.date, startPart: w.partOfDay })} />
-      {ep.endDate ? (
-        <>
-          <WhenPicker label="Ende" value={{ date: ep.endDate, partOfDay: ep.endPart }} onChange={(w) => set({ endDate: w.date, endPart: w.partOfDay })} />
-          <button class="link" onClick={() => set({ endDate: null, endPart: null })}>
-            Läuft doch noch
-          </button>
-        </>
-      ) : (
-        <button class="btn btn--ghost" onClick={() => openSheet({ type: 'endEpisode', episodeId: id })}>
-          Ist vorbei – Ende eintragen
-        </button>
-      )}
+      <div class="summary">
+        <p>
+          <span class="muted">Beginn</span> {whenLabel(ep.startDate, ep.startPart, { withDate: true })}
+        </p>
+        <p>
+          <span class="muted">Ende</span>{' '}
+          {ep.endDate ? whenLabel(ep.endDate, ep.endPart, { withDate: true }) : <em class="badge">läuft noch</em>}
+        </p>
+        {peak !== null && (
+          <p>
+            <span class="muted">Stärkster Wert</span> {peak} · {intensityLabel(peak)}
+          </p>
+        )}
+      </div>
 
       <section class="sub">
         <div class="sub__head">
-          <h3>Schmerz</h3>
-          <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'pain', episodeId: id })}>
-            + Eintrag
-          </button>
+          <h3>Verlauf</h3>
+          {!ep.endDate && (
+            <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'pain', episodeId: id })}>
+              Wie stark jetzt?
+            </button>
+          )}
         </div>
         {painList.length === 0 ? (
-          <p class="muted small">Noch kein Schmerz-Eintrag.</p>
+          <p class="muted small">Noch kein Schmerz-Wert.</p>
         ) : (
-          <ul class="rows">
+          <ol class="course">
             {painList.map((p) => (
               <li key={p.id}>
-                <span class={`dot band-${Math.min(4, Math.ceil(p.intensity / 3))}`} />
-                <span class="rows__main">
-                  {p.intensity} · {intensityLabel(p.intensity)}
-                </span>
+                <span class={`dot band-${intensityBand(p.intensity)}`} />
+                <strong>{p.intensity}</strong>
                 <span class="muted small">
-                  {formatLongDate(p.date).split(',')[0]}
-                  {p.time ? ` ${p.time}` : p.partOfDay ? ` ${PART_LABEL[p.partOfDay]}` : ''}
+                  {intensityLabel(p.intensity)} · {p.time ? `${whenLabel(p.date, null)} ${p.time}` : whenLabel(p.date, p.partOfDay)}
                 </span>
                 <button
                   class="icon-btn small"
                   aria-label="Schmerz-Eintrag löschen"
                   onClick={async () => {
                     await softDelete(db, 'painEntries', p.id);
-                    undoToast('Schmerz-Eintrag gelöscht.', () => undoDelete(db, 'painEntries', p.id));
+                    undoToast('Schmerz-Wert gelöscht.', () => undoDelete(db, 'painEntries', p.id));
                   }}
                 >
                   ×
                 </button>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
       </section>
 
@@ -434,7 +448,7 @@ function EpisodeSheet({ id }: { id: string }) {
         <div class="sub__head">
           <h3>Medikamente</h3>
           <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'intake', episodeId: id })}>
-            + Eintrag
+            + Medikament
           </button>
         </div>
         {intakeList.length === 0 ? (
@@ -444,7 +458,10 @@ function EpisodeSheet({ id }: { id: string }) {
             {intakeList.map((i) => (
               <li key={i.id}>
                 <button class="rows__btn" onClick={() => openSheet({ type: 'intakeEdit', id: i.id })}>
-                  <span class="rows__main">{meds.find((m) => m.id === i.medicationId)?.name ?? 'Medikament'}</span>
+                  <span class="rows__main">
+                    {meds.find((m) => m.id === i.medicationId)?.name ?? 'Medikament'}
+                    {i.time ? <span class="muted small"> · {i.time}</span> : null}
+                  </span>
                   <span class="muted small">{i.effect === null ? 'Wirkung ergänzen' : `Wirkung: ${EFFECT_LABELS[i.effect]}`}</span>
                 </button>
               </li>
@@ -453,20 +470,36 @@ function EpisodeSheet({ id }: { id: string }) {
         )}
       </section>
 
+      <AutoText label="Notizen" multiline value={ep.notes ?? ''} onSave={(v) => updateEpisode(id, { notes: v })} />
       <p class="muted small">Symptome, Kopfkarte und Selbsthilfe kommen im nächsten Schritt dazu.</p>
 
-      <AutoText label="Notizen" multiline value={ep.notes ?? ''} onSave={(v) => updateEpisode(id, { notes: v })} />
-
-      <button
-        class="btn btn--ghost btn--danger-text"
-        onClick={async () => {
-          const undo = await softDeleteEpisode(id);
-          closeSheet();
-          undoToast(`${KIND_LABEL[ep.kind]} gelöscht.`, undo);
-        }}
-      >
-        Episode löschen
-      </button>
+      <details class="more">
+        <summary>Angaben ändern oder löschen</summary>
+        <Chips label="Art" options={KIND_OPTIONS} value={ep.kind} onChange={(k) => k && set({ kind: k })} />
+        <WhenPicker label="Beginn" value={{ date: ep.startDate, partOfDay: ep.startPart }} onChange={(w) => set({ startDate: w.date, startPart: w.partOfDay })} />
+        {ep.endDate ? (
+          <>
+            <WhenPicker label="Ende" value={{ date: ep.endDate, partOfDay: ep.endPart }} onChange={(w) => set({ endDate: w.date, endPart: w.partOfDay })} />
+            <button class="link" onClick={() => set({ endDate: null, endPart: null })}>
+              Läuft doch noch
+            </button>
+          </>
+        ) : (
+          <button class="btn btn--ghost" onClick={() => openSheet({ type: 'endEpisode', episodeId: id })}>
+            Ist vorbei – Ende eintragen
+          </button>
+        )}
+        <button
+          class="btn btn--ghost btn--danger-text"
+          onClick={async () => {
+            const undo = await softDeleteEpisode(id);
+            closeSheet();
+            undoToast(`${KIND_LABEL[ep.kind]} gelöscht.`, undo);
+          }}
+        >
+          Episode löschen
+        </button>
+      </details>
     </Sheet>
   );
 }

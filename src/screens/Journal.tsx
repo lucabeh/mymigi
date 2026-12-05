@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-preact';
 import { PageHeader } from '../components/PageHeader';
 import { useJournal } from '../data/today';
-import { episodeStats, KIND_LABEL, PART_LABEL, peakIntensity, intensityLabel, type Episode } from '../domain/episodes';
+import { episodeStats, KIND_LABEL, PART_LABEL, peakIntensity, intensityLabel, whenLabel, type Episode } from '../domain/episodes';
 import { EFFECT_LABELS, type MedIntake } from '../domain/meds';
 import { formatLongDate, logicalDate } from '../lib/day';
 import { settings } from '../state/app';
@@ -12,16 +12,15 @@ const short = (iso: string) => formatLongDate(iso).replace(/^\w+, /, '');
 
 type Item = { kind: 'episode'; date: string; ep: Episode } | { kind: 'intake'; date: string; intake: MedIntake };
 
-const part = (p: Episode['startPart']) => (p ? PART_LABEL[p].toLowerCase() : '');
-
-/** „5. Dezember, vormittags bis abends“ bzw. „5. Dezember, abends – 7. Dezember, mittags“ */
+/** Lesbarer Zeitraum, „nachts“ eindeutig als Nacht von … auf … */
 export function episodeRange(ep: Episode): string {
-  const start = [short(ep.startDate), part(ep.startPart)].filter(Boolean).join(', ');
+  const start = whenLabel(ep.startDate, ep.startPart, { withDate: true });
   if (!ep.endDate) return `seit ${start}`;
   if (ep.endDate === ep.startDate) {
-    return ep.endPart && ep.endPart !== ep.startPart ? `${start} bis ${part(ep.endPart)}` : start;
+    if (!ep.endPart || ep.endPart === ep.startPart) return start;
+    return `${start} bis ${ep.endPart === 'nachts' ? 'in die Nacht' : PART_LABEL[ep.endPart].toLowerCase()}`;
   }
-  return `${start} – ${[short(ep.endDate), part(ep.endPart)].filter(Boolean).join(', ')}`;
+  return `${start} – ${whenLabel(ep.endDate, ep.endPart, { withDate: true })}`;
 }
 
 export function Journal() {

@@ -69,11 +69,30 @@ describe('Migrationen', () => {
     v2.close();
   });
 
+  it('Version 3: ungenutzte alte Vorschläge weg, genutzte ausgeblendet, Eletriptan neu', async () => {
+    const name = freshName();
+    const v2 = new AppDB(name, SCHEMA_VERSIONS.slice(0, 2));
+    await v2.open();
+    await v2.table('medications').bulkAdd([
+      { id: 'p', name: 'Paracetamol', category: 'simple', sortOrder: 2 },
+      { id: 's', name: 'Sumatriptan', category: 'triptan', sortOrder: 3 },
+    ]);
+    await v2.table('medIntakes').add(row('i1', { medicationId: 's' }));
+    v2.close();
+    const v3 = new AppDB(name, SCHEMA_VERSIONS.slice(0, 3));
+    await v3.open();
+    const meds = await v3.table('medications').toArray();
+    expect(meds.find((m) => m.name === 'Paracetamol')).toBeUndefined();
+    expect(meds.find((m) => m.name === 'Sumatriptan')?.hidden).toBe(true);
+    expect(meds.filter((m) => m.name === 'Eletriptan')).toHaveLength(1);
+    v3.close();
+  });
+
   it('frische Installation: keine Schnappschüsse, Medikamente vorbelegt', async () => {
     const db = new AppDB(freshName());
     await db.open();
     expect(await db.snapshots.count()).toBe(0);
-    expect(await db.table('medications').count()).toBe(5);
+    expect((await db.table('medications').orderBy('sortOrder').toArray()).map((m) => m.name)).toEqual(['Naproxen', 'Ibuprofen', 'Eletriptan']);
     db.close();
   });
 });

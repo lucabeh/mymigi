@@ -1,0 +1,14 @@
+node_modules
+dist
+dev-dist
+test-results
+playwright-report
+screenshots/
+*.local
+.DS_Store
+# Niemals persönliche Daten committen (Repo ist öffentlich):
+*backup*.json
+*.mymigi.json
+mymigi-*.json
+mymigi-*.zip
+exports/

@@ -1,0 +1,65 @@
+/* Designsystem: Scandi + Editorial + ruhige Wellness-Ästhetik.
+   Alle Farben nur hier definieren. */
+:root {
+  --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'DM Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Palette */
+  --cream: #f6f1ea;
+  --cream-2: #fbf8f3;
+  --beige: #ebe1d4;
+  --sand: #d9cbb9;
+  --sage: #9fb09a;
+  --sage-deep: #5f7559;
+  --lavender: #b9afcf;
+  --lavender-soft: #e7e2f0;
+  --rose: #d49a9d;
+  --rose-deep: #b06f74;
+  --blush: #f3dcd8;
+  --brown: #3d332e;
+  --taupe: #7d716a;
+
+  /* Rollen – Tag-Modus */
+  --bg: var(--cream);
+  --surface: var(--cream-2);
+  --surface-2: #f1e9df;
+  --text: var(--brown);
+  --muted: var(--taupe);
+  --line: #e4d9cc;
+  --accent: var(--rose-deep);
+  --accent-soft: var(--blush);
+  --focus: var(--sage-deep);
+  --danger: #a4565b;
+  --shadow: 0 1px 2px rgb(61 51 46 / 0.04), 0 8px 24px -12px rgb(61 51 46 / 0.14);
+  --glass: rgb(255 255 255 / 0.55);
+  --glass-line: rgb(255 255 255 / 0.8);
+
+  --radius: 22px;
+  --radius-sm: 14px;
+  --gutter: 20px;
+  --nav-h: 68px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --t: 260ms;
+
+  color-scheme: light;
+}
+
+/* Migräne-Modus: warmes dunkles Aubergine/Braun-Rosé, kein reines Schwarz,
+   reduzierter Kontrast bei guter Lesbarkeit, keine Bewegung. */
+:root[data-mode='migraine'] {
+  --bg: #2b2027;
+  --surface: #36282f;
+  --surface-2: #402f37;
+  --text: #e6d6d2;
+  --muted: #b5a09f;
+  --line: #4b3941;
+  --accent: #cf9a9b;
+  --accent-soft: #4a343b;
+  --focus: #d8b1b0;
+  --danger: #d39a9b;
+  --shadow: none;
+  --glass: rgb(255 255 255 / 0.04);
+  --glass-line: rgb(255 255 255 / 0.08);
+  --t: 0ms;
+  color-scheme: dark;
+}

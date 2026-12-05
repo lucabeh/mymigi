@@ -1,0 +1,157 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import Dexie from 'dexie';
+import { AppDB } from './db';
+import { SCHEMA_VERSIONS, type SchemaVersion } from './schema';
+import { buildBackup, buildCsvZip, importBackup, parseBackup, restoreSnapshot, toCsv, BackupError } from './backup';
+import { createSnapshot, listSnapshots, MAX_SNAPSHOTS } from './snapshots';
+import { loadSettings, saveSetting } from './settings';
+import { purgeDeleted, softDelete, undoDelete } from './softDelete';
+import { unzipSync, strFromU8 } from 'fflate';
+
+let n = 0;
+const names: string[] = [];
+function freshName() {
+  const name = `test-${Date.now()}-${n++}`;
+  names.push(name);
+  return name;
+}
+afterEach(async () => {
+  for (const name of names.splice(0)) await Dexie.delete(name);
+});
+
+const row = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  date: '2026-12-05',
+  createdAt: '2026-12-05T10:00:00.000Z',
+  updatedAt: '2026-12-05T10:00:00.000Z',
+  ...extra,
+});
+
+describe('Migrationen', () => {
+  it('legt vor einer Migration automatisch einen Schnappschuss an und behält die Daten', async () => {
+    const name = freshName();
+    const v1 = new AppDB(name);
+    await v1.table('checkins').add(row('a', { mood: 3 }));
+    v1.close();
+
+    const v2: SchemaVersion = {
+      version: 2,
+      stores: { checkins: 'id, date, mood' },
+      upgrade: (tx) =>
+        tx.table('checkins').toCollection().modify((r: Record<string, unknown>) => {
+          r.migrated = true;
+        }),
+    };
+    const db2 = new AppDB(name, [...SCHEMA_VERSIONS, v2]);
+    await db2.open();
+    expect(db2.verno).toBe(2);
+    const snaps = await listSnapshots(db2);
+    expect(snaps).toHaveLength(1);
+    expect(snaps[0].reason).toContain('Version 2');
+    expect(snaps[0].schemaVersion).toBe(1);
+    expect(snaps[0].tables.checkins).toEqual([row('a', { mood: 3 })]);
+    expect(await db2.table('checkins').get('a')).toMatchObject({ mood: 3, migrated: true });
+    db2.close();
+  });
+
+  it('frische Installation legt keinen Schnappschuss an', async () => {
+    const db = new AppDB(freshName());
+    await db.open();
+    expect(await db.snapshots.count()).toBe(0);
+    db.close();
+  });
+});
+
+describe('Einstellungen', () => {
+  it('liefert Standardwerte und speichert Änderungen', async () => {
+    const db = new AppDB(freshName());
+    expect(await loadSettings(db)).toEqual({ dayStartHour: 4, migraineMode: false });
+    await saveSetting(db, 'migraineMode', true);
+    await saveSetting(db, 'dayStartHour', 5);
+    expect(await loadSettings(db)).toEqual({ dayStartHour: 5, migraineMode: true });
+    db.close();
+  });
+});
+
+describe('Backup', () => {
+  it('Export → Import ergibt denselben Datenstand', async () => {
+    const a = new AppDB(freshName());
+    await a.table('episodes').add(row('e1', { startDate: '2026-12-01', note: 'Text; mit "Zeichen"' }));
+    await a.table('medications').add({ id: 'm1', name: 'Naproxen', sortOrder: 1, createdAt: '', updatedAt: '' });
+    await saveSetting(a, 'dayStartHour', 5);
+    const backup = await buildBackup(a, new Date('2026-12-05T12:00:00Z'));
+    expect(backup.exportedAt).toBe('2026-12-05T12:00:00.000Z');
+    expect(backup.tables.snapshots).toBeUndefined();
+
+    const b = new AppDB(freshName());
+    await b.table('checkins').add(row('alt'));
+    await importBackup(b, JSON.stringify(backup));
+    expect(await b.table('episodes').toArray()).toEqual(backup.tables.episodes);
+    expect(await b.table('checkins').count()).toBe(0);
+    expect((await loadSettings(b)).dayStartHour).toBe(5);
+    // Vor dem Import wurde der alte Stand gesichert …
+    const [snap] = await listSnapshots(b);
+    expect(snap.tables.checkins).toEqual([row('alt')]);
+    // … und lässt sich wiederherstellen.
+    await restoreSnapshot(b, snap);
+    expect(await b.table('checkins').count()).toBe(1);
+    expect(await b.table('episodes').count()).toBe(0);
+    a.close();
+    b.close();
+  });
+
+  it('lehnt fremde, kaputte oder zu neue Dateien ab, ohne etwas zu verändern', async () => {
+    expect(() => parseBackup('kein json')).toThrow(BackupError);
+    expect(() => parseBackup('{"format":"anders"}')).toThrow(/keine Sicherung/);
+    const base = { format: 'mymigi-backup', formatVersion: 1, schemaVersion: 1, tables: {} };
+    expect(() => parseBackup(JSON.stringify({ ...base, schemaVersion: 99 }))).toThrow(/neueren/);
+    expect(() => parseBackup(JSON.stringify({ ...base, tables: { hacker: [] } }))).toThrow(/Unbekannte/);
+    expect(() => parseBackup(JSON.stringify({ ...base, tables: { episodes: [{ x: 1 }] } }))).toThrow(/Kennung/);
+
+    const db = new AppDB(freshName());
+    await db.table('checkins').add(row('bleibt'));
+    await expect(importBackup(db, '{"format":"anders"}')).rejects.toThrow();
+    expect(await db.table('checkins').count()).toBe(1);
+    expect(await db.snapshots.count()).toBe(0);
+    db.close();
+  });
+
+  it('CSV: Semikolon, Anführungszeichen, Objekte als JSON, ZIP pro Tabelle', async () => {
+    const csv = toCsv([
+      { id: '1', date: '2026-12-05', note: 'a;b "c"', tags: ['x'] },
+      { id: '2', extra: 5 },
+    ]);
+    expect(csv).toBe('id;date;extra;note;tags\r\n1;2026-12-05;;"a;b ""c""";"[""x""]"\r\n2;;5;;\r\n');
+
+    const db = new AppDB(freshName());
+    await db.table('sleep').add(row('s1'));
+    const files = unzipSync(buildCsvZip(await buildBackup(db)));
+    expect(Object.keys(files)).toEqual(['sleep.csv']);
+    expect([...files['sleep.csv'].slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8-BOM für Excel
+    expect(strFromU8(files['sleep.csv'])).toContain('id;date;createdAt;updatedAt');
+    db.close();
+  });
+
+  it(`behält höchstens ${MAX_SNAPSHOTS} Schnappschüsse`, async () => {
+    const db = new AppDB(freshName());
+    for (let i = 0; i < MAX_SNAPSHOTS + 2; i++) await createSnapshot(db, `Test ${i}`);
+    expect(await db.snapshots.count()).toBe(MAX_SNAPSHOTS);
+    db.close();
+  });
+});
+
+describe('Soft-Delete', () => {
+  it('löschen, rückgängig machen, endgültig entfernen nach 30 Tagen', async () => {
+    const db = new AppDB(freshName());
+    await db.table('drinks').bulkAdd([row('d1'), row('d2')]);
+    await softDelete(db, 'drinks', 'd1');
+    expect((await db.table('drinks').get('d1')).deletedAt).toBeTruthy();
+    await undoDelete(db, 'drinks', 'd1');
+    expect((await db.table('drinks').get('d1')).deletedAt).toBeNull();
+
+    await db.table('drinks').update('d2', { deletedAt: '2026-10-01T00:00:00.000Z' });
+    expect(await purgeDeleted(db, ['drinks'], 30, new Date('2026-12-05'))).toBe(1);
+    expect(await db.table('drinks').count()).toBe(1);
+    db.close();
+  });
+});

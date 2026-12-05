@@ -1,4 +1,5 @@
 import type { Transaction } from 'dexie';
+import { seedCatalogs } from './seed';
 
 /**
  * Versioniertes Datenbankschema.
@@ -22,6 +23,7 @@ export interface SchemaVersion {
 /** Tabellen mit Nutzerdaten (Tagebuch-Einträge). */
 export const ENTRY_TABLES = [
   'episodes', // Migräne-/Kopfschmerz-Episoden (startDate/endDate, Tagesabschnitt)
+  'painEntries', // Schmerzstärke 0–10 zu einem Zeitpunkt (ab Version 2)
   'symptomEntries', // Symptome, auch ohne Kopfschmerz
   'medIntakes', // Medikamenten-Einnahmen inkl. Wirkung
   'reliefEntries', // Selbsthilfe-Maßnahmen
@@ -82,6 +84,12 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
       reliefMeasures: 'id, sortOrder',
       drinkSizes: 'id, sortOrder',
     },
+  },
+  {
+    // Phase 2a: Schmerz-Einträge; Medikamentenliste vorbelegen, falls leer.
+    version: 2,
+    stores: { painEntries: 'id, date, episodeId' },
+    upgrade: (tx) => seedCatalogs(tx),
   },
 ];
 

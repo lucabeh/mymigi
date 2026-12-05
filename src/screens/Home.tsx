@@ -1,10 +1,33 @@
+import { Activity, Pill, Plus } from 'lucide-preact';
+import { useJournal } from '../data/today';
+import {
+  activeEpisode,
+  episodeDayNumber,
+  intensityLabel,
+  isLongRunning,
+  KIND_LABEL,
+  PART_LABEL,
+  peakIntensity,
+} from '../domain/episodes';
+import { countMedDays, EFFECT_LABELS, overuseHint } from '../domain/meds';
 import { formatLongDate, greeting, logicalDate } from '../lib/day';
 import { persisted, setMigraineMode, settings } from '../state/app';
 import { go } from '../state/route';
+import { openSheet } from '../state/sheets';
 
 export function Home() {
   const now = new Date();
   const today = logicalDate(now, settings.value.dayStartHour);
+  const j = useJournal();
+  const active = activeEpisode(j.episodes);
+  const medName = (id: string) => j.meds.find((m) => m.id === id)?.name ?? 'Medikament';
+  const todayIntakes = j.intakes.filter((i) => i.date === today).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+  const monthStart = today.slice(0, 8) + '01';
+  const hint = overuseHint(countMedDays(j.intakes, j.meds, monthStart, today));
+  const lastPain = active
+    ? j.pains.filter((p) => p.episodeId === active.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]
+    : undefined;
+
   return (
     <div class="page">
       <header class="page-header">
@@ -12,6 +35,42 @@ export function Home() {
         <h1>{greeting(now)}.</h1>
         <p class="lede">Wie geht es dir heute?</p>
       </header>
+
+      {active && (
+        <section class="card episode-card" data-testid="active-episode">
+          <p class="kicker">
+            {KIND_LABEL[active.kind]} · Tag {episodeDayNumber(active, today)}
+          </p>
+          <h2 class="card__title">
+            Seit {formatLongDate(active.startDate).split(',')[0]}
+            {active.startPart ? `, ${PART_LABEL[active.startPart].toLowerCase()}` : ''}
+          </h2>
+          <p class="muted small">
+            {lastPain
+              ? `Zuletzt: ${lastPain.intensity} (${intensityLabel(lastPain.intensity)}) · stärkster Wert ${peakIntensity(j.pains, active.id)}`
+              : 'Noch kein Schmerz-Wert eingetragen.'}
+          </p>
+          {isLongRunning(active, today) && (
+            <p class="notice-inline">
+              Läuft die Episode noch? Wenn eine Migräne länger als 72 Stunden anhält, ist ärztlicher Rat sinnvoll.
+            </p>
+          )}
+          <div class="action-row">
+            <button class="pill" onClick={() => openSheet({ type: 'pain', episodeId: active.id })} data-testid="add-pain">
+              <Activity size={18} strokeWidth={1.6} /> Schmerz
+            </button>
+            <button class="pill" onClick={() => openSheet({ type: 'intake', episodeId: active.id })} data-testid="add-intake">
+              <Pill size={18} strokeWidth={1.6} /> Medikament
+            </button>
+            <button class="pill" onClick={() => openSheet({ type: 'episode', id: active.id })}>
+              Details
+            </button>
+          </div>
+          <button class="btn btn--wide" onClick={() => openSheet({ type: 'endEpisode', episodeId: active.id })} data-testid="end-episode">
+            {KIND_LABEL[active.kind]} ist vorbei
+          </button>
+        </section>
+      )}
 
       <section class="hero-card">
         <div class="hero-card__glow" aria-hidden="true" />
@@ -23,14 +82,58 @@ export function Home() {
         <p class="hero-card__hint">Bleibt aktiv, bis du ihn beendest.</p>
       </section>
 
+      {!active && (
+        <section class="card">
+          <div class="action-grid">
+            <button class="tile" onClick={() => openSheet({ type: 'startEpisode', kind: 'migraine' })} data-testid="start-migraine">
+              Ich habe Migräne
+            </button>
+            <button class="tile" onClick={() => openSheet({ type: 'startEpisode', kind: 'headache' })} data-testid="start-headache">
+              Ich habe Kopfschmerzen
+            </button>
+          </div>
+          <button class="link" onClick={() => openSheet({ type: 'retro' })} data-testid="retro">
+            Heute oder früher Migräne gehabt? Nachtragen
+          </button>
+        </section>
+      )}
+
       <section class="card">
-        <h2 class="card__title">Heute</h2>
-        <p class="muted">
-          Check-in, Schlaf, Episoden und Medikamente kommen mit dem nächsten Ausbauschritt.
-        </p>
+        <div class="sub__head">
+          <h2 class="card__title">Heute</h2>
+          <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'intake', episodeId: active?.id ?? null })} data-testid="today-intake">
+            <Plus size={16} strokeWidth={1.7} /> Medikament
+          </button>
+        </div>
+        {todayIntakes.length === 0 ? (
+          <p class="muted small">Heute noch keine Medikamente eingetragen.</p>
+        ) : (
+          <ul class="rows">
+            {todayIntakes.map((i) => (
+              <li key={i.id}>
+                <button class="rows__btn" onClick={() => openSheet({ type: 'intakeEdit', id: i.id })}>
+                  <span class="rows__main">
+                    {medName(i.medicationId)}
+                    {i.dose ? ` · ${i.dose}` : ''}
+                  </span>
+                  <span class="muted small">
+                    {i.time ?? ''} {i.effect === null ? '· Wirkung ergänzen' : `· ${EFFECT_LABELS[i.effect]}`}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p class="muted small">Check-in und Schlaf kommen im nächsten Schritt.</p>
       </section>
 
-      {/* Nur wenn etwas nicht stimmt – sonst bleibt die Startseite ruhig. */}
+      {hint.level !== 'none' && (
+        <section class={'card card--hint' + (hint.level === 'reached' ? ' is-reached' : '')} data-testid="overuse-hint">
+          <h2 class="card__title">Zur Orientierung</h2>
+          <p class="small">{hint.text}</p>
+        </section>
+      )}
+
       {persisted.value === false && (
         <button class="notice" onClick={() => go('einstellungen')}>
           Der Browser hat dauerhaften Speicher noch nicht bestätigt. Sichere deine Daten ab und zu – mehr in den

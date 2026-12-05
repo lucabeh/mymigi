@@ -1,6 +1,6 @@
 import type { AppDB } from './db';
 import { collectTables } from './db';
-import { CURRENT_SCHEMA_VERSION } from './schema';
+import { CURRENT_SCHEMA_VERSION, ENTRY_TABLES } from './schema';
 import type { Snapshot } from './types';
 import { newId, nowIso } from '../lib/ids';
 
@@ -35,8 +35,11 @@ export async function pruneSnapshots(db: AppDB, keep = MAX_SNAPSHOTS): Promise<n
   return old.length;
 }
 
+/** Anzahl Tagebuch-Einträge (ohne Einstellungen und Listen wie Medikamente). */
 export function countRows(tables: Record<string, unknown[]>): number {
   return Object.entries(tables)
-    .filter(([name]) => name !== 'settings')
+    .filter(([name]) => (ENTRY_TABLES as readonly string[]).includes(name))
     .reduce((sum, [, rows]) => sum + rows.length, 0);
 }
+
+export const entriesLabel = (n: number) => `${n} ${n === 1 ? 'Eintrag' : 'Einträgen'}`;

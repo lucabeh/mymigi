@@ -72,3 +72,19 @@
   --t: 0ms;
   color-scheme: dark;
 }
+
+/* Schmerz-Stufen (ruhig, nicht alarmierend) */
+:root {
+  --band-0: #e9e4dc;
+  --band-1: #d9e2d3;
+  --band-2: #efd9bf;
+  --band-3: #e8b6b3;
+  --band-4: #c98a90;
+}
+:root[data-mode='migraine'] {
+  --band-0: #4a3a41;
+  --band-1: #55504a;
+  --band-2: #6b5546;
+  --band-3: #7a4b52;
+  --band-4: #8c4f5a;
+}

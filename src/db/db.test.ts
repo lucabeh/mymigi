@@ -34,8 +34,9 @@ describe('Migrationen', () => {
     await v1.table('checkins').add(row('a', { mood: 3 }));
     v1.close();
 
+    const next = SCHEMA_VERSIONS.length + 1;
     const v2: SchemaVersion = {
-      version: 2,
+      version: next,
       stores: { checkins: 'id, date, mood' },
       upgrade: (tx) =>
         tx.table('checkins').toCollection().modify((r: Record<string, unknown>) => {
@@ -44,20 +45,35 @@ describe('Migrationen', () => {
     };
     const db2 = new AppDB(name, [...SCHEMA_VERSIONS, v2]);
     await db2.open();
-    expect(db2.verno).toBe(2);
+    expect(db2.verno).toBe(next);
     const snaps = await listSnapshots(db2);
     expect(snaps).toHaveLength(1);
-    expect(snaps[0].reason).toContain('Version 2');
-    expect(snaps[0].schemaVersion).toBe(1);
+    expect(snaps[0].reason).toContain(`Version ${next}`);
+    expect(snaps[0].schemaVersion).toBe(next - 1);
     expect(snaps[0].tables.checkins).toEqual([row('a', { mood: 3 })]);
     expect(await db2.table('checkins').get('a')).toMatchObject({ mood: 3, migrated: true });
     db2.close();
   });
 
-  it('frische Installation legt keinen Schnappschuss an', async () => {
+  it('Upgrade von Version 1 auf 2: Schnappschuss, Daten bleiben, Medikamente werden vorbelegt', async () => {
+    const name = freshName();
+    const v1 = new AppDB(name, SCHEMA_VERSIONS.slice(0, 1));
+    await v1.table('episodes').add(row('e1', { startDate: '2026-12-01' }));
+    v1.close();
+    const v2 = new AppDB(name, SCHEMA_VERSIONS.slice(0, 2));
+    await v2.open();
+    expect(await v2.table('episodes').count()).toBe(1);
+    expect(await v2.table('painEntries').count()).toBe(0);
+    expect((await v2.table('medications').toArray()).map((m) => m.name)).toContain('Naproxen');
+    expect((await listSnapshots(v2))[0].tables.episodes).toHaveLength(1);
+    v2.close();
+  });
+
+  it('frische Installation: keine Schnappschüsse, Medikamente vorbelegt', async () => {
     const db = new AppDB(freshName());
     await db.open();
     expect(await db.snapshots.count()).toBe(0);
+    expect(await db.table('medications').count()).toBe(5);
     db.close();
   });
 });
@@ -126,7 +142,7 @@ describe('Backup', () => {
     const db = new AppDB(freshName());
     await db.table('sleep').add(row('s1'));
     const files = unzipSync(buildCsvZip(await buildBackup(db)));
-    expect(Object.keys(files)).toEqual(['sleep.csv']);
+    expect(Object.keys(files).sort()).toEqual(['medications.csv', 'sleep.csv']);
     expect([...files['sleep.csv'].slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8-BOM für Excel
     expect(strFromU8(files['sleep.csv'])).toContain('id;date;createdAt;updatedAt');
     db.close();

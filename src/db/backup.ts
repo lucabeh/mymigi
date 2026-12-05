@@ -5,6 +5,7 @@ import { collectTables } from './db';
 import { CURRENT_SCHEMA_VERSION, DATA_TABLES } from './schema';
 import { createSnapshot } from './snapshots';
 import type { Snapshot } from './types';
+import { defaultMedications } from './seed';
 
 export interface BackupFile {
   format: typeof BACKUP_FORMAT;
@@ -82,8 +83,15 @@ export async function restoreTables(
   });
 }
 
+/** Bringt ältere Sicherungen auf den aktuellen Stand. */
+export function upgradeBackup(b: BackupFile): BackupFile {
+  const tables = { ...b.tables };
+  if (b.schemaVersion < 2 && !tables.medications?.length) tables.medications = defaultMedications();
+  return { ...b, tables, schemaVersion: CURRENT_SCHEMA_VERSION };
+}
+
 export async function importBackup(db: AppDB, text: string): Promise<BackupFile> {
-  const backup = parseBackup(text);
+  const backup = upgradeBackup(parseBackup(text));
   await restoreTables(db, backup.tables, 'Automatisch vor Import einer Sicherung');
   return backup;
 }

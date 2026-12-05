@@ -3,6 +3,7 @@ import { DB_NAME } from '../config/app';
 import { DATA_TABLES, SCHEMA_VERSIONS, type SchemaVersion } from './schema';
 import type { BaseRecord, SettingRow, Snapshot } from './types';
 import { newId, nowIso } from '../lib/ids';
+import { seedCatalogs } from './seed';
 
 export class AppDB extends Dexie {
   settings!: Table<SettingRow, string>;
@@ -11,6 +12,8 @@ export class AppDB extends Dexie {
   constructor(name: string = DB_NAME, versions: SchemaVersion[] = SCHEMA_VERSIONS) {
     super(name);
     applySchema(this, versions);
+    // Frische Installation: Kataloge vorbelegen.
+    this.on('populate', (tx) => seedCatalogs(tx));
   }
 
   /** Tabelle per Name (für generischen Zugriff bei Backup/Import). */

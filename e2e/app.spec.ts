@@ -74,7 +74,7 @@ test('Export → Import → Schnappschuss → Daten löschen (doppelt bestätigt
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup)),
   });
-  await expect(page.getByText(/mit 1\s+Einträgen/)).toBeVisible();
+  await expect(page.getByText(/mit 1 Eintrag\./)).toBeVisible();
   await page.getByTestId('confirm-import').click();
   await expect(page.getByText('Sicherung importiert.')).toBeVisible();
   await expect(page.getByTestId('day-start')).toHaveValue('3');

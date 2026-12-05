@@ -1,11 +1,6 @@
 import { PageHeader } from '../components/PageHeader';
 
 const CONTENT = {
-  journal: {
-    title: 'Journal',
-    lede: 'Hier erscheinen deine Tage als ruhige Chronik – mit allem, was du eingetragen hast, auch nachträglich ergänzbar.',
-    items: ['Tagesansicht mit allen Einträgen', 'Episoden über mehrere Tage', 'Nachtragen und Bearbeiten'],
-  },
   zyklus: {
     title: 'Zyklus',
     lede: 'Periode, Stärke pro Tag und PMS-Symptome. Prognosen werden immer als Schätzung gekennzeichnet.',

@@ -6,12 +6,16 @@ import { Dialog } from '../components/Dialog';
 import { PageHeader } from '../components/PageHeader';
 import { db } from '../db/db';
 import { buildBackup, buildCsvZip, BackupError, importBackup, parseBackup, restoreSnapshot, type BackupFile } from '../db/backup';
-import { countRows, listSnapshots } from '../db/snapshots';
+import { countRows, entriesLabel, listSnapshots } from '../db/snapshots';
 import type { Snapshot } from '../db/types';
 import { downloadBlob } from '../lib/download';
 import { toIsoDate } from '../lib/day';
 import { initApp, persisted, requestPersistence, settings, updateSetting } from '../state/app';
 import { showToast } from '../state/toast';
+import { openSheet } from '../state/sheets';
+import { useLive } from '../data/live';
+import { listMedications } from '../data/repo';
+import { CATEGORY_LABEL, type Medication } from '../domain/meds';
 
 const DT = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 const fmtBytes = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`);
@@ -120,6 +124,8 @@ export function SettingsScreen() {
         </label>
       </section>
 
+      <MedicationSettings />
+
       <section class="card">
         <h2 class="card__title">Deine Daten</h2>
         <p class="muted small">
@@ -159,7 +165,7 @@ export function SettingsScreen() {
                 <div>
                   <strong>{DT.format(new Date(s.createdAt))}</strong>
                   <span class="muted small">
-                    {s.reason.replace('Automatisch ', '')} · {countRows(s.tables)} Einträge
+                    {s.reason.replace('Automatisch ', '')} · {entriesLabel(countRows(s.tables))}
                   </span>
                 </div>
                 <button class="btn btn--small btn--ghost" onClick={() => setPending({ kind: 'restore', snap: s })}>
@@ -234,8 +240,7 @@ export function SettingsScreen() {
           }
         >
           <p>
-            Sicherung vom {DT.format(new Date(pending.backup.exportedAt))} mit {countRows(pending.backup.tables)}{' '}
-            Einträgen.
+            Sicherung vom {DT.format(new Date(pending.backup.exportedAt))} mit {entriesLabel(countRows(pending.backup.tables))}.
           </p>
           <p class="muted small">
             Die aktuellen Daten werden dadurch ersetzt. Vorher legt die App automatisch einen Schnappschuss an, den du
@@ -332,5 +337,36 @@ export function SettingsScreen() {
         </Dialog>
       )}
     </div>
+  );
+}
+
+function MedicationSettings() {
+  const meds = useLive(() => listMedications(db, true), [], [] as Medication[]);
+  return (
+    <section class="card">
+      <div class="sub__head">
+        <h2 class="card__title">Medikamente</h2>
+        <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'med', id: null })} data-testid="add-med">
+          + Hinzufügen
+        </button>
+      </div>
+      <p class="muted small">Deine Liste – frei änderbar. Die Art bestimmt nur den Hinweis zur Einnahme-Häufigkeit.</p>
+      <ul class="rows">
+        {meds.map((m) => (
+          <li key={m.id} class={m.hidden ? 'is-hidden' : ''}>
+            <button class="rows__btn" onClick={() => openSheet({ type: 'med', id: m.id })}>
+              <span class="rows__main">
+                {m.name}
+                {m.usualDose ? ` · ${m.usualDose}` : ''}
+              </span>
+              <span class="muted small">
+                {CATEGORY_LABEL[m.category]}
+                {m.hidden ? ' · ausgeblendet' : ''}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

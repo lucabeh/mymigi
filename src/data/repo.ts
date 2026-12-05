@@ -4,10 +4,9 @@
  */
 import { db, type AppDB } from '../db/db';
 import { newId, nowIso } from '../lib/ids';
-import { logicalDate } from '../lib/day';
+import { dayFor, partFor, planGoToBed, planWake, type SleepEntry } from '../domain/sleep';
 import {
   activeEpisode,
-  partOfDayAt,
   type Episode,
   type EpisodeKind,
   type PainEntry,
@@ -22,13 +21,51 @@ export const pains = (d: AppDB = db) => d.table<PainEntry, string>('painEntries'
 export const intakes = (d: AppDB = db) => d.table<MedIntake, string>('medIntakes');
 export const medications = (d: AppDB = db) => d.table<Medication, string>('medications');
 
-/** Zeitpunkt „jetzt“ als logischer Tag + Uhrzeit + Tagesabschnitt. */
-export function stampNow(dayStartHour: number, now = new Date()) {
+/** Zeitpunkt „jetzt“ als logischer Tag + Uhrzeit + Tagesabschnitt (berücksichtigt Schlaf). */
+export function stampNow(dayStartHour: number, now = new Date(), sleepList: SleepEntry[] = []) {
   return {
-    date: logicalDate(now, dayStartHour),
+    date: dayFor(now, sleepList, dayStartHour),
     time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
-    partOfDay: partOfDayAt(now) as PartOfDay,
+    partOfDay: partFor(now, sleepList) as PartOfDay,
   };
+}
+
+// ---------- Schlaf ----------
+
+export const sleepTable = (d: AppDB = db) => d.table<SleepEntry, string>('sleep');
+
+/** „Ich gehe schlafen“ – gibt eine Rückgängig-Funktion zurück. */
+export async function goToBed(now: Date, dayStartHour: number, d: AppDB = db): Promise<() => Promise<void>> {
+  const list = (await sleepTable(d).toArray()).filter(alive);
+  const plan = planGoToBed(list, now, dayStartHour);
+  const stamp = nowIso();
+  if (plan.kind === 'update') {
+    const before = (await sleepTable(d).get(plan.id))!;
+    await sleepTable(d).update(plan.id, { bedtime: now.toISOString(), updatedAt: stamp });
+    return async () => void (await sleepTable(d).update(plan.id, { bedtime: before.bedtime }));
+  }
+  const id = newId();
+  await sleepTable(d).add({ id, date: plan.date, bedtime: now.toISOString(), wakeTime: null, quality: null, createdAt: stamp, updatedAt: stamp });
+  return async () => void (await sleepTable(d).delete(id));
+}
+
+/** „Ich bin wach“ – gibt eine Rückgängig-Funktion zurück. */
+export async function wakeUp(now: Date, dayStartHour: number, d: AppDB = db): Promise<() => Promise<void>> {
+  const list = (await sleepTable(d).toArray()).filter(alive);
+  const plan = planWake(list, now, dayStartHour);
+  const stamp = nowIso();
+  if (plan.kind === 'update') {
+    const before = (await sleepTable(d).get(plan.id))!;
+    await sleepTable(d).update(plan.id, { wakeTime: now.toISOString(), updatedAt: stamp });
+    return async () => void (await sleepTable(d).update(plan.id, { wakeTime: before.wakeTime }));
+  }
+  const id = newId();
+  await sleepTable(d).add({ id, date: plan.date, bedtime: null, wakeTime: now.toISOString(), quality: null, createdAt: stamp, updatedAt: stamp });
+  return async () => void (await sleepTable(d).delete(id));
+}
+
+export async function updateSleep(id: string, patch: Partial<SleepEntry>, d: AppDB = db) {
+  await sleepTable(d).update(id, { ...patch, updatedAt: nowIso() });
 }
 
 // ---------- Episoden ----------

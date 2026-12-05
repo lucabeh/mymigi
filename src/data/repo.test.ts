@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
 import { AppDB } from '../db/db';
+import { sleepMinutes } from '../domain/sleep';
 import {
   addIntake, addPain, allEpisodes, allPains, endEpisode, getActiveEpisode, listMedications, saveMedication,
-  softDeleteEpisode, startEpisode, stampNow,
+  softDeleteEpisode, startEpisode, stampNow, goToBed, wakeUp, sleepTable,
 } from './repo';
 
 const names: string[] = [];
@@ -54,7 +55,27 @@ describe('Episoden-Ablauf', () => {
     expect((await listMedications(db, true)).map((x) => x.name)).toContain('Zolmitriptan');
   });
 
-  it('„jetzt“ um 00:40 gehört zum Vortag, Tagesabschnitt nachts', () => {
+  it('Schlafen → wach: ein Eintrag, Doppelklick dupliziert nicht, Rückgängig', async () => {
+    const db = fresh();
+    const undoBed = await goToBed(new Date(2026, 11, 5, 22, 30), 4, db);
+    await goToBed(new Date(2026, 11, 5, 22, 35), 4, db); // nochmal getippt
+    await wakeUp(new Date(2026, 11, 6, 7, 15), 4, db);
+    await wakeUp(new Date(2026, 11, 6, 7, 20), 4, db); // nochmal getippt
+    const all = await sleepTable(db).toArray();
+    expect(all).toHaveLength(1);
+    expect(all[0].date).toBe('2026-12-05');
+    expect(sleepMinutes(all[0].bedtime!, all[0].wakeTime!)).toBe(525 + 5 - 5); // 22:35 → 07:20
+    void undoBed;
+  });
+
+  it('Rückgängig nach „Ich gehe schlafen“ entfernt den Eintrag', async () => {
+    const db = fresh();
+    const undo = await goToBed(new Date(2026, 11, 5, 22, 30), 4, db);
+    await undo();
+    expect(await sleepTable(db).count()).toBe(0);
+  });
+
+  it('„jetzt“ um 00:40 gehört zum Vortag, Tagesabschnitt spätabends', () => {
     expect(stampNow(4, new Date(2026, 11, 6, 0, 40))).toEqual({ date: '2026-12-05', time: '00:40', partOfDay: 'nachts' });
   });
 });

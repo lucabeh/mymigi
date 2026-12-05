@@ -21,10 +21,11 @@ import {
   medications,
   saveMedication,
   softDeleteEpisode,
-  stampNow,
   startEpisode,
   updateEpisode,
   updateIntake,
+  sleepTable,
+  updateSleep,
 } from '../data/repo';
 import { softDelete, undoDelete } from '../db/softDelete';
 import { db } from '../db/db';
@@ -34,7 +35,6 @@ import {
   STRONG_PAIN,
   intensityBand,
   intensityLabel,
-  partOfDayAt,
   partOfDayForHour,
   whenLabel,
   type PartOfDay,
@@ -54,6 +54,8 @@ import {
 } from '../domain/meds';
 import { formatLongDate } from '../lib/day';
 import { setMigraineMode, settings } from '../state/app';
+import { stampCurrent } from '../state/sleep';
+import { formatDuration, sleepMinutes, type SleepEntry } from '../domain/sleep';
 import { closeAllSheets, closeSheet, openSheet, sheet, type SheetRequest } from '../state/sheets';
 import { showToast } from '../state/toast';
 import { UNDO_WINDOW_MS } from '../db/softDelete';
@@ -64,12 +66,12 @@ const CATEGORY_OPTIONS = (Object.keys(CATEGORY_LABEL) as MedCategory[]).map((c) 
 
 const migraineMode = () => settings.value.migraineMode;
 const nowWhen = (): When => {
-  const s = stampNow(settings.value.dayStartHour);
+  const s = stampCurrent();
   return { date: s.date, partOfDay: s.partOfDay };
 };
 /** Uhrzeit nur speichern, wenn „jetzt“ unverändert übernommen wurde. */
 function timeFor(w: When): string | null {
-  const s = stampNow(settings.value.dayStartHour);
+  const s = stampCurrent();
   return w.date === s.date && w.partOfDay === s.partOfDay ? s.time : null;
 }
 
@@ -110,6 +112,8 @@ function SheetSwitch({ req }: { req: SheetRequest }) {
       return <EpisodeSheet id={req.id} />;
     case 'med':
       return <MedSheet id={req.id} />;
+    case 'sleep':
+      return <SleepSheet id={req.id} />;
     case 'askMigraineMode':
       return <AskModeSheet />;
     case 'exitMigraine':
@@ -317,7 +321,7 @@ function HeadSheet({ episodeId }: { episodeId: string | null }) {
 // ---------- Medikament eintragen ----------
 
 const nowDateTime = (): DateTime => {
-  const s = stampNow(settings.value.dayStartHour);
+  const s = stampCurrent();
   return { date: s.date, time: s.time ?? '' };
 };
 const partForTime = (t: string): PartOfDay | null => (t ? partOfDayForHour(Number(t.slice(0, 2))) : null);
@@ -622,6 +626,67 @@ function MedSheet({ id }: { id: string | null }) {
   );
 }
 
+// ---------- Schlaf bearbeiten ----------
+
+/** ISO-Zeitpunkt ↔ Datum + Uhrzeit (lokal) */
+const toDT = (iso: string | null): DateTime => {
+  if (!iso) return { date: '', time: '' };
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return { date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
+};
+const fromDT = (v: DateTime): string | null => {
+  if (!v.date || !v.time) return null;
+  const [y, m, d] = v.date.split('-').map(Number);
+  const [h, mi] = v.time.split(':').map(Number);
+  return new Date(y, m - 1, d, h, mi).toISOString();
+};
+
+function SleepSheet({ id }: { id: string }) {
+  const entry = useLive(() => sleepTable().get(id), [id], undefined as SleepEntry | undefined);
+  if (!entry) return null;
+  const minutes = entry.bedtime && entry.wakeTime ? sleepMinutes(entry.bedtime, entry.wakeTime) : null;
+  return (
+    <Sheet title="Schlaf" onClose={closeSheet} testId="sheet-sleep">
+      <p class="muted small">Kalenderdatum und Uhrzeit, so wie auf der Uhr. Änderungen werden sofort gespeichert.</p>
+      <SleepTime label="Ins Bett" value={toDT(entry.bedtime)} onChange={(v) => updateSleep(id, { bedtime: fromDT(v) })} />
+      <SleepTime label="Aufgewacht" value={toDT(entry.wakeTime)} onChange={(v) => updateSleep(id, { wakeTime: fromDT(v) })} />
+      {minutes !== null &&
+        (minutes > 0 ? (
+          <p class="summary">
+            <span>
+              <span class="muted">Schlafdauer</span> {formatDuration(minutes)}
+            </span>
+          </p>
+        ) : (
+          <p class="error">Aufwachen liegt vor dem Zubettgehen – bitte Datum prüfen.</p>
+        ))}
+      <button
+        class="btn btn--ghost btn--danger-text"
+        onClick={async () => {
+          await softDelete(db, 'sleep', id);
+          closeSheet();
+          undoToast('Schlaf-Eintrag gelöscht.', () => undoDelete(db, 'sleep', id));
+        }}
+      >
+        Eintrag löschen
+      </button>
+    </Sheet>
+  );
+}
+
+function SleepTime({ label, value, onChange }: { label: string; value: DateTime; onChange: (v: DateTime) => void }) {
+  return (
+    <fieldset class="when">
+      <legend>{label}</legend>
+      <div class="when__row">
+        <input type="date" class="input" aria-label={`${label}: Datum`} value={value.date} onChange={(e) => onChange({ ...value, date: (e.currentTarget as HTMLInputElement).value })} />
+        <input type="time" class="input" aria-label={`${label}: Uhrzeit`} value={value.time} onChange={(e) => onChange({ ...value, time: (e.currentTarget as HTMLInputElement).value })} />
+      </div>
+    </fieldset>
+  );
+}
+
 // ---------- Fragen ----------
 
 function AskModeSheet() {
@@ -655,8 +720,8 @@ function AskModeSheet() {
 function ExitMigraineSheet({ episodeId }: { episodeId: string }) {
   async function exit(end: boolean) {
     if (end) {
-      const now = new Date();
-      await endEpisode(episodeId, stampNow(settings.value.dayStartHour, now).date, partOfDayAt(now));
+      const s = stampCurrent();
+      await endEpisode(episodeId, s.date, s.partOfDay);
     }
     closeAllSheets();
     await setMigraineMode(false);

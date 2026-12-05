@@ -106,10 +106,11 @@ export function SettingsScreen() {
       <section class="card">
         <h2 class="card__title">Tagesbeginn</h2>
         <p class="muted small">
-          Bis zu dieser Uhrzeit zählt alles noch zum Vortag. „Ich gehe schlafen“ um 00:40 gehört dann zum Abend davor.
+          Normalerweise endet dein Tag mit „Ich gehe schlafen“. Hast du das nicht angetippt, zählt bis zu dieser
+          Uhrzeit alles noch zum Vortag.
         </p>
         <label class="field">
-          <span>Neuer Tag beginnt um</span>
+          <span>Sonst beginnt der neue Tag um</span>
           <select
             value={settings.value.dayStartHour}
             onChange={(e) => updateSetting('dayStartHour', Number((e.currentTarget as HTMLSelectElement).value))}

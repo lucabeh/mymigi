@@ -7,6 +7,7 @@ import './styles/components.css';
 import { App } from './app';
 import { initApp } from './state/app';
 import { initPwa } from './state/pwa';
+import { initSleep } from './state/sleep';
 import { db } from './db/db';
 import { pruneSnapshots } from './db/snapshots';
 import { purgeDeleted } from './db/softDelete';
@@ -15,7 +16,8 @@ import { ENTRY_TABLES, CATALOG_TABLES } from './db/schema';
 async function start() {
   const root = document.getElementById('app')!;
   try {
-    await initApp(); // Einstellungen laden, bevor gerendert wird (kein Aufblitzen des falschen Modus)
+    await initApp();
+    initSleep(); // Einstellungen laden, bevor gerendert wird (kein Aufblitzen des falschen Modus)
   } catch (err) {
     console.error(err);
     root.innerHTML =

@@ -30,7 +30,7 @@ export function WhenPicker({ value, onChange, label = 'Wann' }: { value: When; o
         allowNone
         onChange={(p) => onChange({ ...value, partOfDay: p })}
       />
-      {value.partOfDay === 'nachts' && <p class="when__hint">= {whenLabel(value.date, 'nachts')}</p>}
+      {value.partOfDay === 'nachtDavor' && <p class="when__hint">= {whenLabel(value.date, 'nachtDavor')}</p>}
     </fieldset>
   );
 }

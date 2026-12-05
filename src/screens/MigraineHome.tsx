@@ -1,15 +1,15 @@
+import { currentDay } from '../state/sleep';
 import { Check, Crosshair, Gauge, HandHeart, Pill, Waves } from 'lucide-preact';
 import { useJournal } from '../data/today';
 import { activeEpisode, episodeDayNumber, intensityLabel, KIND_LABEL } from '../domain/episodes';
-import { logicalDate } from '../lib/day';
-import { setMigraineMode, settings } from '../state/app';
+import { setMigraineMode } from '../state/app';
 import { openSheet } from '../state/sheets';
 import { showToast } from '../state/toast';
 
 /** Reduzierte Ansicht derselben Episode: nur sechs Aktionen, große Flächen, keine Animationen. */
 export function MigraineHome() {
   const j = useJournal();
-  const today = logicalDate(new Date(), settings.value.dayStartHour);
+  const today = currentDay();
   const active = activeEpisode(j.episodes);
   const pains = active ? j.pains.filter((p) => p.episodeId === active.id).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)) : [];
   const meds = active ? j.intakes.filter((i) => i.episodeId === active.id) : [];

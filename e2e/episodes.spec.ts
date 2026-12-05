@@ -125,7 +125,7 @@ test('Schmerz-Strahl lässt sich durch Tippen auf den Strahl bedienen; „nachts
   await expect(bar).toHaveAttribute('aria-valuenow', '8');
   await page.getByTestId('sheet-start').getByRole('radio', { name: /Vormittags/ }).click();
   await expect(page.getByTestId('sheet-start')).not.toContainText('= Nacht von');
-  await page.getByTestId('sheet-start').getByRole('radio', { name: /Nachts/ }).click();
+  await page.getByTestId('sheet-start').getByRole('radio', { name: /In der Nacht/ }).click();
   await expect(page.getByTestId('sheet-start')).toContainText('= Nacht von');
 });
 
@@ -157,4 +157,25 @@ test('Standard ist Migräne; „eher Spannungskopfschmerz“ zählt getrennt', a
   await page.getByTestId('save-retro').click();
   await expect(page.getByTestId('stat-days')).toHaveText('0');
   await expect(page.getByTestId('journal-episode')).toContainText('Spannungskopfschmerz');
+});
+
+test('Ich gehe schlafen / Ich bin wach: kein Duplikat, Tag wechselt, Zeiten änderbar', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-05T22:30:00+01:00'));
+  await page.goto('./');
+  await expect(page.locator('.kicker').first()).toContainText('Samstag');
+  await page.getByTestId('go-to-bed').click();
+  await expect(page.getByTestId('sleep-status')).toHaveText('Im Bett seit 22:30');
+  // Nach dem Zubettgehen gehört alles zum nächsten Tag
+  await expect(page.locator('.kicker').first()).toContainText('Sonntag');
+
+  await page.clock.setFixedTime(new Date('2026-12-06T07:15:00+01:00'));
+  await page.reload();
+  await page.getByTestId('wake-up').click();
+  await page.getByTestId('wake-up').click(); // aus Versehen doppelt
+  await expect(page.getByTestId('sleep-status')).toHaveText('Letzte Nacht 8 h 45 min · 22:30–07:15');
+
+  await page.getByTestId('sleep-status').click();
+  await page.getByTestId('sheet-sleep').getByLabel('Ins Bett: Uhrzeit').fill('23:00');
+  await page.getByTestId('sheet-sleep').getByLabel('Ins Bett: Uhrzeit').blur();
+  await expect(page.getByTestId('sheet-sleep')).toContainText('8 h 15 min');
 });

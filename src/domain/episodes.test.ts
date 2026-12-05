@@ -98,8 +98,9 @@ describe('Skala und Tagesabschnitte', () => {
 });
 
 describe('Eindeutige Zeitangaben', () => {
-  it('„Samstag, nachts“ ist die Nacht von Samstag auf Sonntag', () => {
-    expect(whenLabel('2026-12-05', 'nachts')).toBe('Nacht von Sa auf So');
+  it('„In der Nacht“ gehört zum Folgetag, „Spätabends“ zum selben Tag', () => {
+    expect(whenLabel('2026-12-06', 'nachtDavor')).toBe('Nacht von Sa auf So');
+    expect(whenLabel('2026-12-05', 'nachts')).toBe('Samstag, spätabends');
     expect(whenLabel('2026-12-05', 'vormittags')).toBe('Samstag, vormittags');
     expect(whenLabel('2026-12-05', null)).toBe('Samstag');
     expect(whenLabel('2026-12-05', 'abends', { withDate: true })).toBe('Samstag, 5. Dezember, abends');

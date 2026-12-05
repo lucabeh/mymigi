@@ -1,16 +1,18 @@
+import { currentDay } from '../state/sleep';
+import { SleepCard } from '../components/SleepCard';
 import { ChevronRight, Pill, Plus } from 'lucide-preact';
 import { useJournal } from '../data/today';
 import { activeEpisode, episodeDayNumber, intensityBand, isLongRunning, KIND_LABEL, whenLabel } from '../domain/episodes';
 import { countMedDays, EFFECT_LABELS, overuseHint } from '../domain/meds';
 import { locationSummary } from '../domain/head';
-import { formatLongDate, greeting, logicalDate } from '../lib/day';
-import { persisted, setMigraineMode, settings } from '../state/app';
+import { formatLongDate, greeting } from '../lib/day';
+import { persisted, setMigraineMode } from '../state/app';
 import { go } from '../state/route';
 import { openSheet } from '../state/sheets';
 
 export function Home() {
   const now = new Date();
-  const today = logicalDate(now, settings.value.dayStartHour);
+  const today = currentDay(now);
   const j = useJournal();
   const active = activeEpisode(j.episodes);
   const medName = (id: string) => j.meds.find((m) => m.id === id)?.name ?? 'Medikament';
@@ -30,6 +32,8 @@ export function Home() {
         <h1>{greeting(now)}.</h1>
         <p class="lede">Wie geht es dir heute?</p>
       </header>
+
+      <SleepCard />
 
       {active && (
         <section class="card episode-card" data-testid="active-episode">
@@ -136,7 +140,7 @@ export function Home() {
             ))}
           </ul>
         )}
-        <p class="muted small">Check-in und Schlaf kommen im nächsten Schritt.</p>
+        <p class="muted small">Check-in und weiteres Tracking kommen im nächsten Schritt.</p>
       </section>
 
       {hint.level !== 'none' && (

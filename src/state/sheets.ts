@@ -11,6 +11,7 @@ export type SheetRequest =
   | { type: 'intakeEdit'; id: string }
   | { type: 'episode'; id: string }
   | { type: 'med'; id: string | null }
+  | { type: 'sleep'; id: string }
   | { type: 'askMigraineMode' }
   | { type: 'exitMigraine'; episodeId: string };
 

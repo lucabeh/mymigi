@@ -1,10 +1,11 @@
+import { currentDay } from '../state/sleep';
 import { Plus } from 'lucide-preact';
 import { PageHeader } from '../components/PageHeader';
 import { useJournal } from '../data/today';
 import { episodeStats, KIND_LABEL, PART_LABEL, peakIntensity, intensityLabel, whenLabel, type Episode } from '../domain/episodes';
 import { EFFECT_LABELS, type MedIntake } from '../domain/meds';
-import { formatLongDate, logicalDate } from '../lib/day';
-import { settings } from '../state/app';
+import { formatLongDate } from '../lib/day';
+
 import { openSheet } from '../state/sheets';
 
 const MONTH = new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' });
@@ -18,14 +19,14 @@ export function episodeRange(ep: Episode): string {
   if (!ep.endDate) return `seit ${start}`;
   if (ep.endDate === ep.startDate) {
     if (!ep.endPart || ep.endPart === ep.startPart) return start;
-    return `${start} bis ${ep.endPart === 'nachts' ? 'in die Nacht' : PART_LABEL[ep.endPart].toLowerCase()}`;
+    return `${start} bis ${PART_LABEL[ep.endPart].toLowerCase()}`;
   }
   return `${start} – ${whenLabel(ep.endDate, ep.endPart, { withDate: true })}`;
 }
 
 export function Journal() {
   const j = useJournal();
-  const today = logicalDate(new Date(), settings.value.dayStartHour);
+  const today = currentDay();
   const monthStart = today.slice(0, 8) + '01';
   const stats = episodeStats(j.episodes, monthStart, today, today);
   const medName = (id: string) => j.meds.find((m) => m.id === id)?.name ?? 'Medikament';

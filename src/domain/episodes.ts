@@ -1,26 +1,32 @@
 import { addDays, parseIsoDate } from '../lib/day';
 
 /** Grober Tagesabschnitt – keine Pflicht-Uhrzeit. */
-export const PARTS_OF_DAY = ['morgens', 'vormittags', 'mittags', 'nachmittags', 'abends', 'nachts'] as const;
+/**
+ * 'nachtDavor' = in der Nacht NACH dem Zubettgehen → gehört zum folgenden Tag.
+ * 'nachts'     = spätabends ab 22 Uhr, noch wach → gehört zum selben Tag.
+ */
+export const PARTS_OF_DAY = ['nachtDavor', 'morgens', 'vormittags', 'mittags', 'nachmittags', 'abends', 'nachts'] as const;
 export type PartOfDay = (typeof PARTS_OF_DAY)[number];
 
 export const PART_LABEL: Record<PartOfDay, string> = {
+  nachtDavor: 'In der Nacht',
   morgens: 'Morgens',
   vormittags: 'Vormittags',
   mittags: 'Mittags',
   nachmittags: 'Nachmittags',
   abends: 'Abends',
-  nachts: 'Nachts',
+  nachts: 'Spätabends',
 };
 
 /** Uhrzeiten zu den Abschnitten (nachts = nach 22 Uhr bis zum Tageswechsel). */
 export const PART_HOURS: Record<PartOfDay, string> = {
+  nachtDavor: 'nach dem Schlafengehen',
   morgens: '4–9 Uhr',
   vormittags: '9–12 Uhr',
   mittags: '12–14 Uhr',
   nachmittags: '14–18 Uhr',
   abends: '18–22 Uhr',
-  nachts: 'ab 22 Uhr',
+  nachts: 'ab 22 Uhr, noch wach',
 };
 
 const WEEKDAY = new Intl.DateTimeFormat('de-DE', { weekday: 'long' });
@@ -29,14 +35,15 @@ const DAY_MONTH = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'lon
 
 /**
  * Eindeutige Beschreibung von Tag + Abschnitt.
- * „nachts“ gehört zum logischen Tag davor: Samstag, nachts = Nacht von Samstag auf Sonntag.
+ * Sonntag + „In der Nacht“ = Nacht von Samstag auf Sonntag (nach dem Zubettgehen).
+ * Samstag + „Spätabends“  = Samstag ab 22 Uhr, noch wach.
  */
 export function whenLabel(date: string, part: PartOfDay | null, opts: { withDate?: boolean } = {}): string {
   const d = parseIsoDate(date);
   const day = opts.withDate ? `${WEEKDAY.format(d)}, ${DAY_MONTH.format(d)}` : WEEKDAY.format(d);
-  if (part === 'nachts') {
-    const next = parseIsoDate(addDays(date, 1));
-    return `Nacht von ${WEEKDAY_SHORT.format(d).replace('.', '')} auf ${WEEKDAY_SHORT.format(next).replace('.', '')}` +
+  if (part === 'nachtDavor') {
+    const prev = parseIsoDate(addDays(date, -1));
+    return `Nacht von ${WEEKDAY_SHORT.format(prev).replace('.', '')} auf ${WEEKDAY_SHORT.format(d).replace('.', '')}` +
       (opts.withDate ? ` (${DAY_MONTH.format(d)})` : '');
   }
   return part ? `${day}, ${PART_LABEL[part].toLowerCase()}` : day;

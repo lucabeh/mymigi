@@ -53,7 +53,7 @@ test('Export → Import → Schnappschuss → Daten löschen (doppelt bestätigt
 
   // JSON-Export
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-json').click()]);
-  expect(dl.suggestedFilename()).toMatch(/^mymigi-sicherung-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(dl.suggestedFilename()).toMatch(/^myMigi-sicherung-\d{4}-\d{2}-\d{2}\.json$/);
   const file = info.outputPath('backup.json');
   await dl.saveAs(file);
   const backup = JSON.parse(readFileSync(file, 'utf8'));

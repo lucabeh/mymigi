@@ -1,4 +1,4 @@
-# mymigi
+# myMigi
 
 Persönliches Migräne- und Gesundheitstagebuch als installierbare Web-App (PWA).
 Offline-fähig, kein Konto, **alle Daten bleiben ausschließlich auf dem Gerät** (IndexedDB).

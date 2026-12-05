@@ -10,5 +10,7 @@ screenshots/
 *backup*.json
 *.mymigi.json
 mymigi-*.json
+myMigi-*.json
+myMigi-*.zip
 mymigi-*.zip
 exports/

@@ -18,5 +18,6 @@ npm run build && npm run e2e   # Klicktests im Android-Format (Playwright)
 ```
 
 - App-Name ändern: nur `src/config/app.ts` (`APP.name`). Der interne Datenbankname `DB_NAME` bleibt unverändert.
+- App-Icon ändern: `design/icon-source.png` ersetzen und `npm run icons` ausführen (Python mit Pillow).
 - Schema ändern: neue Version in `src/db/schema.ts` anhängen; vor der Migration wird automatisch ein Schnappschuss angelegt.
 - Jeder Push auf `main` wird geprüft und nach GitHub Pages veröffentlicht (`.github/workflows/deploy.yml`).

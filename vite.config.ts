@@ -25,7 +25,7 @@ export default defineConfig({
       // Niemals automatisch neu laden – die App fragt („Neue Version – jetzt laden“).
       registerType: 'prompt',
       injectRegister: false,
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         id: '/mymigi/',
         name: APP.name,

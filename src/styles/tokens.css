@@ -20,12 +20,18 @@
   --taupe: #7d716a;
 
   /* Rollen – Tag-Modus */
-  --bg: var(--cream);
-  --surface: var(--cream-2);
-  --surface-2: #f1e9df;
+  --bg: #f5e6e2;
+  /* Farbiger, ruhiger Hintergrund: Blush, Lavendel, Pfirsich, Salbei */
+  --bg-wash: radial-gradient(120% 70% at 0% 0%, #f2cfcc 0%, transparent 60%),
+    radial-gradient(90% 60% at 100% 12%, #ddd3ee 0%, transparent 62%),
+    radial-gradient(80% 50% at 15% 62%, #f6dccb 0%, transparent 65%),
+    radial-gradient(110% 60% at 100% 100%, #d6e2cf 0%, transparent 60%),
+    linear-gradient(180deg, #f5e1de 0%, #efe4ee 45%, #ede9e1 100%);
+  --surface: rgb(255 252 249 / 0.72);
+  --surface-2: rgb(255 250 246 / 0.55);
   --text: var(--brown);
   --muted: var(--taupe);
-  --line: #e4d9cc;
+  --line: rgb(255 255 255 / 0.75);
   --accent: var(--rose-deep);
   --accent-soft: var(--blush);
   --focus: var(--sage-deep);
@@ -48,8 +54,11 @@
    reduzierter Kontrast bei guter Lesbarkeit, keine Bewegung. */
 :root[data-mode='migraine'] {
   --bg: #2b2027;
-  --surface: #36282f;
-  --surface-2: #402f37;
+  --bg-wash: radial-gradient(100% 60% at 0% 0%, rgb(120 72 86 / 0.35) 0%, transparent 60%),
+    radial-gradient(90% 55% at 100% 100%, rgb(88 66 104 / 0.3) 0%, transparent 60%),
+    linear-gradient(180deg, #2e2129 0%, #2a1f27 100%);
+  --surface: rgb(64 46 56 / 0.62);
+  --surface-2: rgb(72 52 62 / 0.6);
   --text: #e6d6d2;
   --muted: #b5a09f;
   --line: #4b3941;

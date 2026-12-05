@@ -8,7 +8,7 @@ export const APP = {
   shortName: 'mymigi',
   description: 'Persönliches Migräne- und Gesundheitstagebuch. Alle Daten bleiben auf diesem Gerät.',
   /** Farbe der Statusleiste im Tag-Modus / Migräne-Modus */
-  themeColorDay: '#F6F1EA',
+  themeColorDay: '#F4E0DD',
   themeColorMigraine: '#2B2027',
 } as const;
 

@@ -1,8 +1,6 @@
-import { HardDrive, ShieldCheck, WifiOff } from 'lucide-preact';
-import { APP } from '../config/app';
 import { formatLongDate, greeting, logicalDate } from '../lib/day';
-import { offlineReady } from '../state/pwa';
 import { persisted, setMigraineMode, settings } from '../state/app';
+import { go } from '../state/route';
 
 export function Home() {
   const now = new Date();
@@ -12,7 +10,7 @@ export function Home() {
       <header class="page-header">
         <p class="kicker">{formatLongDate(today)}</p>
         <h1>{greeting(now)}.</h1>
-        <p class="lede">Wie geht es dir heute? Alles, was du einträgst, bleibt auf diesem Gerät.</p>
+        <p class="lede">Wie geht es dir heute?</p>
       </header>
 
       <section class="hero-card">
@@ -28,29 +26,17 @@ export function Home() {
       <section class="card">
         <h2 class="card__title">Heute</h2>
         <p class="muted">
-          Check-in, Schlaf, Episoden und Medikamente kommen mit dem nächsten Ausbauschritt. Das Fundament – sichere
-          Speicherung, Sicherungen und Offline-Betrieb – ist bereits aktiv.
+          Check-in, Schlaf, Episoden und Medikamente kommen mit dem nächsten Ausbauschritt.
         </p>
       </section>
 
-      <ul class="status-list" aria-label="Status">
-        <li>
-          <ShieldCheck size={18} strokeWidth={1.6} />
-          <span>Kein Konto, keine Cloud – Daten nur lokal</span>
-        </li>
-        <li>
-          <HardDrive size={18} strokeWidth={1.6} />
-          <span>
-            {persisted.value === true
-              ? 'Dauerhafter Speicher vom Browser bestätigt'
-              : 'Dauerhafter Speicher noch nicht bestätigt – regelmäßig sichern'}
-          </span>
-        </li>
-        <li>
-          <WifiOff size={18} strokeWidth={1.6} />
-          <span>{offlineReady.value ? `${APP.name} funktioniert auch offline` : 'Offline-Modus wird vorbereitet …'}</span>
-        </li>
-      </ul>
+      {/* Nur wenn etwas nicht stimmt – sonst bleibt die Startseite ruhig. */}
+      {persisted.value === false && (
+        <button class="notice" onClick={() => go('einstellungen')}>
+          Der Browser hat dauerhaften Speicher noch nicht bestätigt. Sichere deine Daten ab und zu – mehr in den
+          Einstellungen.
+        </button>
+      )}
     </div>
   );
 }

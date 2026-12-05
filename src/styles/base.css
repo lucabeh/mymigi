@@ -19,6 +19,7 @@ body {
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
+  isolation: isolate;
   transition: background-color var(--t) var(--ease), color var(--t) var(--ease);
 }
 
@@ -83,4 +84,14 @@ button {
 .fatal h1 {
   font-size: 1.6rem;
   margin-bottom: 12px;
+}
+
+/* Farbverlauf als fest stehende Ebene (background-attachment: fixed ist auf Android unzuverlässig). */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg-wash);
+  pointer-events: none;
 }

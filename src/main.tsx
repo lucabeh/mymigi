@@ -8,6 +8,7 @@ import { App } from './app';
 import { initApp } from './state/app';
 import { initPwa } from './state/pwa';
 import { initSleep } from './state/sleep';
+import { initLock } from './state/lock';
 import { db } from './db/db';
 import { pruneSnapshots } from './db/snapshots';
 import { purgeDeleted } from './db/softDelete';
@@ -17,7 +18,8 @@ async function start() {
   const root = document.getElementById('app')!;
   try {
     await initApp();
-    initSleep(); // Einstellungen laden, bevor gerendert wird (kein Aufblitzen des falschen Modus)
+    initSleep();
+    initLock(); // Sperre vor dem ersten Anzeigen der Daten, bevor gerendert wird (kein Aufblitzen des falschen Modus)
   } catch (err) {
     console.error(err);
     root.innerHTML =

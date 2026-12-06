@@ -14,6 +14,15 @@ export interface Settings {
   onlyOwnAffirmations: boolean;
   /** Prophylaxe-Plan (nur lokal, von ihr eingetragen) */
   prophylaxis: ProphylaxisPlan | null;
+  /** App-Sperre (gerätegebunden, wird nie mit gesichert) */
+  lock: LockSettings | null;
+}
+
+export interface LockSettings {
+  credentialId: string;
+  recoveryHash: string;
+  /** nach so vielen Minuten im Hintergrund erneut sperren (0 = sofort) */
+  afterMinutes: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,7 +32,11 @@ export const DEFAULT_SETTINGS: Settings = {
   ownAffirmations: [],
   onlyOwnAffirmations: false,
   prophylaxis: null,
+  lock: null,
 };
+
+/** Einstellungen, die an dieses Gerät gebunden sind und nie exportiert/importiert werden. */
+export const DEVICE_ONLY_SETTINGS = ['lock'];
 
 export async function loadSettings(db: AppDB): Promise<Settings> {
   const rows = await db.settings.toArray();

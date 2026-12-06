@@ -167,6 +167,20 @@ describe('Backup', () => {
     b.close();
   });
 
+  it('App-Sperre wird nie exportiert und beim Import nicht überschrieben', async () => {
+    const a = new AppDB(freshName());
+    await a.settings.put({ key: 'lock', value: { credentialId: 'A', recoveryHash: 'x', afterMinutes: 1 } });
+    const backup = await buildBackup(a);
+    expect(backup.tables.settings.some((r) => (r as { key: string }).key === 'lock')).toBe(false);
+    const b = new AppDB(freshName());
+    await b.settings.put({ key: 'lock', value: { credentialId: 'B', recoveryHash: 'y', afterMinutes: 0 } });
+    backup.tables.settings.push({ key: 'lock', value: { credentialId: 'FREMD' } });
+    await importBackup(b, JSON.stringify(backup));
+    expect((await b.settings.get('lock'))?.value).toMatchObject({ credentialId: 'B' });
+    a.close();
+    b.close();
+  });
+
   it('lehnt fremde, kaputte oder zu neue Dateien ab, ohne etwas zu verändern', async () => {
     expect(() => parseBackup('kein json')).toThrow(BackupError);
     expect(() => parseBackup('{"format":"anders"}')).toThrow(/keine Sicherung/);

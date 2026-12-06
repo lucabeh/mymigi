@@ -5,8 +5,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { APP } from './src/config/app.ts';
 import pkg from './package.json' with { type: 'json' };
 
+// Pfad, unter dem die App läuft: GitHub Pages = /mymigi/, eigener Host (z. B. Cloudflare Pages) = /
+const BASE = process.env.BASE_PATH ?? '/mymigi/';
+
 export default defineConfig({
-  base: '/mymigi/',
+  base: BASE,
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
@@ -27,13 +30,13 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        id: '/mymigi/',
+        id: BASE,
         name: APP.name,
         short_name: APP.shortName,
         description: APP.description,
         lang: 'de',
-        start_url: '/mymigi/',
-        scope: '/mymigi/',
+        start_url: BASE,
+        scope: BASE,
         display: 'standalone',
         orientation: 'portrait',
         background_color: APP.themeColorDay,
@@ -47,7 +50,7 @@ export default defineConfig({
       workbox: {
         // Nur lateinische Schrift-Teilmengen vorab speichern (Deutsch braucht nichts anderes).
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}', '**/*latin*.woff2'],
-        navigateFallback: '/mymigi/index.html',
+        navigateFallback: `${BASE}index.html`,
         cleanupOutdatedCaches: true,
       },
     }),

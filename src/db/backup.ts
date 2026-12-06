@@ -6,6 +6,7 @@ import { CURRENT_SCHEMA_VERSION, DATA_TABLES } from './schema';
 import { createSnapshot } from './snapshots';
 import type { Snapshot } from './types';
 import { defaultMedications } from './seed';
+import { DEVICE_ONLY_SETTINGS } from './settings';
 
 export interface BackupFile {
   format: typeof BACKUP_FORMAT;
@@ -22,6 +23,8 @@ export async function buildBackup(db: AppDB, now = new Date()): Promise<BackupFi
     DATA_TABLES.map((n) => db.table(n)),
     () => collectTables((n) => db.table(n), [...DATA_TABLES]),
   );
+  // Gerätegebundene Einstellungen (App-Sperre) nie mitsichern
+  tables.settings = (tables.settings as { key: string }[]).filter((r) => !DEVICE_ONLY_SETTINGS.includes(r.key));
   return {
     format: BACKUP_FORMAT,
     formatVersion: 1,
@@ -74,12 +77,16 @@ export async function restoreTables(
 ): Promise<void> {
   await createSnapshot(db, snapshotReason);
   await db.transaction('rw', DATA_TABLES.map((n) => db.table(n)), async () => {
+    // App-Sperre dieses Geräts bleibt erhalten, egal was importiert wird
+    const keep = await db.settings.bulkGet(DEVICE_ONLY_SETTINGS);
     for (const name of DATA_TABLES) {
       const t = db.table(name);
       await t.clear();
-      const rows = tables[name];
+      let rows = tables[name];
+      if (name === 'settings') rows = (rows ?? []).filter((r) => !DEVICE_ONLY_SETTINGS.includes((r as { key: string }).key));
       if (rows?.length) await t.bulkPut(rows);
     }
+    await db.settings.bulkPut(keep.filter((r): r is NonNullable<typeof r> => !!r));
   });
 }
 

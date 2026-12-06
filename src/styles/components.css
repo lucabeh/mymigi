@@ -1820,3 +1820,34 @@ main {
 :root[data-mode='migraine'] .gchips__label {
   color: color-mix(in srgb, var(--g-on) 60%, var(--text));
 }
+
+/* ---------- Sperrbildschirm ---------- */
+.lock {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 26px;
+  padding: 24px;
+  text-align: center;
+}
+.lock__name {
+  font-family: var(--font-display);
+  font-size: 2rem;
+}
+.lock__recovery {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 320px);
+}
+.code-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px dashed var(--sand);
+  user-select: all;
+}

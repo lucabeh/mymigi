@@ -13,12 +13,23 @@ import { sleeps } from './state/sleep';
 import { openSession } from './domain/sleep';
 import { NightHome } from './screens/NightHome';
 import { useEffect } from 'preact/hooks';
+import { locked } from './state/lock';
+import { LockScreen } from './screens/LockScreen';
 import { route } from './state/route';
 
 export function App() {
   const night = settings.value.migraineMode ? null : openSession(sleeps.value, new Date());
   const mode = settings.value.migraineMode ? 'migraine' : night ? 'night' : 'day';
   useEffect(() => applyMode(mode), [mode]);
+
+  if (locked.value && settings.value.lock) {
+    // Gesperrt: nichts von den Daten rendern
+    return (
+      <div class="shell shell--lock">
+        <LockScreen />
+      </div>
+    );
+  }
 
   if (night) {
     // Nachts: nur aufstehen oder Migräne – keine Navigation.

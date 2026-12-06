@@ -12,6 +12,7 @@ import { downloadBlob } from '../lib/download';
 import { toIsoDate } from '../lib/day';
 import { initApp, persisted, requestPersistence, settings, updateSetting } from '../state/app';
 import { showToast } from '../state/toast';
+import { canUseDeviceUnlock, hashCode, newRecoveryCode, registerDeviceUnlock, verifyDeviceUnlock } from '../lib/webauthn';
 import { openSheet } from '../state/sheets';
 import { useLive } from '../data/live';
 import { listMedications } from '../data/repo';
@@ -124,6 +125,8 @@ export function SettingsScreen() {
           </select>
         </label>
       </section>
+
+      <LockSettingsCard />
 
       <section class="card">
         <h2 class="card__title">Listen & Prophylaxe</h2>
@@ -443,6 +446,87 @@ function AffirmationSettings() {
             </li>
           ))}
         </ul>
+      )}
+    </section>
+  );
+}
+
+function LockSettingsCard() {
+  const lock = settings.value.lock;
+  const [available, setAvailable] = useState<boolean | null>(null);
+  const [newCode, setNewCode] = useState<string | null>(null);
+  useEffect(() => {
+    void canUseDeviceUnlock().then(setAvailable);
+  }, []);
+
+  async function enable() {
+    try {
+      const credentialId = await registerDeviceUnlock(APP.name);
+      const code = newRecoveryCode();
+      await updateSetting('lock', { credentialId, recoveryHash: await hashCode(code), afterMinutes: 1 });
+      setNewCode(code);
+    } catch {
+      showToast('Die Sperre wurde nicht eingerichtet.');
+    }
+  }
+  async function disable() {
+    if (!lock) return;
+    if (await verifyDeviceUnlock(lock.credentialId)) {
+      await updateSetting('lock', null);
+      showToast('App-Sperre ausgeschaltet.');
+    } else showToast('Zum Ausschalten bitte mit Fingerabdruck bestätigen.');
+  }
+
+  return (
+    <section class="card">
+      <h2 class="card__title">App-Sperre</h2>
+      <p class="muted small">
+        Beim Öffnen fragt die App nach deinem Fingerabdruck (oder der Bildschirm-PIN deines Handys). Das schützt vor Blicken,
+        wenn jemand dein entsperrtes Handy in der Hand hat.
+      </p>
+      {!lock ? (
+        available === false ? (
+          <p class="small">Auf diesem Gerät/Browser ist keine Entsperrung per Fingerabdruck verfügbar.</p>
+        ) : (
+          <button class="btn" onClick={enable} disabled={available === null} data-testid="lock-enable">
+            Mit Fingerabdruck sperren
+          </button>
+        )
+      ) : (
+        <>
+          <label class="field">
+            <span>Wieder sperren, wenn die App im Hintergrund war</span>
+            <select
+              class="input"
+              value={lock.afterMinutes}
+              onChange={(e) => updateSetting('lock', { ...lock, afterMinutes: Number((e.currentTarget as HTMLSelectElement).value) })}
+              data-testid="lock-after"
+            >
+              <option value={0}>sofort</option>
+              <option value={1}>nach 1 Minute</option>
+              <option value={5}>nach 5 Minuten</option>
+              <option value={15}>nach 15 Minuten</option>
+            </select>
+          </label>
+          <button class="btn btn--ghost" onClick={disable} data-testid="lock-disable">
+            App-Sperre ausschalten
+          </button>
+        </>
+      )}
+      {newCode && (
+        <Dialog
+          title="Dein Wiederherstellungscode"
+          onClose={() => setNewCode(null)}
+          actions={
+            <button class="btn" onClick={() => setNewCode(null)} data-testid="code-done">
+              Habe ich notiert
+            </button>
+          }
+        >
+          <p>Falls der Fingerabdruck einmal nicht funktioniert, kommst du mit diesem Code wieder in die App:</p>
+          <p class="code-box" data-testid="recovery-code">{newCode}</p>
+          <p class="muted small">Schreib ihn auf oder speichere ihn im Passwort-Manager. Er wird nur dieses eine Mal angezeigt.</p>
+        </Dialog>
       )}
     </section>
   );

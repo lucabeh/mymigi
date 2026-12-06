@@ -608,6 +608,7 @@ function EpisodeSheet({ id }: { id: string }) {
                 <button class="rows__btn" onClick={() => openSheet({ type: 'reliefEdit', id: r.id }, { stack: true })}>
                   <span class="rows__main">
                     {relCat.find((c) => c.id === r.measureId)?.name ?? 'Maßnahme'}
+                    {r.detail ? ` · ${r.detail}` : ''}
                     {r.time ? <span class="muted small"> · {r.time}</span> : null}
                   </span>
                   <span class="muted small">{r.rating === null ? 'Geholfen?' : RELIEF_RATINGS[r.rating]}</span>

@@ -166,7 +166,7 @@ export function Home() {
           <button class="today-tile" onClick={() => openSheet({ type: 'relief', episodeId: active?.id ?? null })} data-testid="tile-relief">
             <HandHeart size={20} strokeWidth={1.5} />
             <span class="today-tile__name">Selbsthilfe</span>
-            <span class="today-tile__state">{todayRelief.length ? todayRelief.map((r) => reliefName(r.measureId)).join(', ') : 'auch: Atemübung'}</span>
+            <span class="today-tile__state">{todayRelief.length ? todayRelief.map((r) => reliefName(r.measureId)).join(', ') : 'nichts eingetragen'}</span>
           </button>
         </div>
 
@@ -188,6 +188,7 @@ export function Home() {
                 <button class="rows__btn" onClick={() => openSheet({ type: 'reliefEdit', id: r.id })}>
                   <span class="rows__main">
                     {reliefName(r.measureId)}
+                    {r.detail ? ` · ${r.detail}` : ''}
                     {r.time ? <span class="muted small"> · {r.time}</span> : null}
                   </span>
                   <span class="muted small">{r.rating === null ? 'Geholfen?' : RELIEF_RATINGS[r.rating]}</span>

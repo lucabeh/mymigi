@@ -10,17 +10,22 @@ interface Props {
   word: (n: number) => string;
   /** CSS-Verlauf der Spur */
   gradient: string;
+  /** Anzeige umdrehen (z. B. Stress: links = sehr gestresst), gespeicherter Wert bleibt gleich */
+  invert?: boolean;
   testId?: string;
 }
 
 /** Weicher Schieberegler 0–10 mit Farbverlauf – antippen oder ziehen. */
-export function Slider({ value, onChange, label, low, high, word, gradient, testId }: Props) {
+export function Slider({ value, onChange: setValue, label, low, high, word, gradient, invert, testId }: Props) {
   const bar = useRef<HTMLDivElement>(null);
+  // Position auf dem Regler (0 = links) ↔ gespeicherter Wert
+  const toPos = (v: number) => (invert ? 10 - v : v);
+  const onChange = (pos: number) => setValue(invert ? 10 - pos : pos);
   const fromX = (x: number) => {
     const r = bar.current!.getBoundingClientRect();
     return Math.max(0, Math.min(10, Math.round(((x - r.left) / r.width) * 10)));
   };
-  const pct = value === null ? null : 4 + (value / 10) * 92; // Knopf bleibt innerhalb der Spur
+  const pct = value === null ? null : 4 + (toPos(value) / 10) * 92; // Knopf bleibt innerhalb der Spur
   return (
     <div class="slider" data-testid={testId}>
       <div class="slider__head">
@@ -44,7 +49,7 @@ export function Slider({ value, onChange, label, low, high, word, gradient, test
         }}
         onPointerMove={(e) => e.buttons && onChange(fromX(e.clientX))}
         onKeyDown={(e) => {
-          const v = value ?? 5;
+          const v = value === null ? 5 : toPos(value);
           if (e.key === 'ArrowRight' || e.key === 'ArrowUp') onChange(Math.min(10, v + 1));
           else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') onChange(Math.max(0, v - 1));
           else return;
@@ -62,8 +67,7 @@ export function Slider({ value, onChange, label, low, high, word, gradient, test
   );
 }
 
+/** Einheitlich: links (ungünstig) Altrosa → rechts (gut) Salbei */
 export const GRADIENTS = {
-  mood: 'linear-gradient(90deg, #d9a3a8, #e8c6bd 35%, #ece2cc 60%, #cfdcc6 85%, #a9c0a3)',
-  energy: 'linear-gradient(90deg, #dcd6e6, #d9c8e3 30%, #ecd0d5 60%, #f2dcc3 85%, #ecc9a0)',
-  stress: 'linear-gradient(90deg, #b9cdb4, #d7e0cc 30%, #ece2cc 55%, #e8c3bf 80%, #c9939b)',
+  redToGreen: 'linear-gradient(90deg, #d39ba1, #e8c4bc 30%, #efe2cc 55%, #d3dfc8 80%, #a5bf9f)',
 };

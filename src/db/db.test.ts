@@ -88,8 +88,34 @@ describe('Migrationen', () => {
     v3.close();
     const v4 = new AppDB(name);
     await v4.open();
-    expect((await v4.table('symptoms').toArray()).some((s) => s.name === 'Kribbeln' && s.withBody)).toBe(true);
+    expect((await v4.table('symptoms').toArray()).some((s) => s.name === 'Kribbeln' && s.withBody && s.group === 'body')).toBe(true);
     v4.close();
+  });
+
+  it('Version 5: Selbsthilfe angepasst, genutzte Einträge nur ausgeblendet, Gruppen gesetzt', async () => {
+    const name = freshName();
+    const v4 = new AppDB(name, SCHEMA_VERSIONS.slice(0, 4));
+    await v4.open();
+    // Stand einer älteren Installation nachbilden
+    await v4.table('reliefMeasures').clear();
+    await v4.table('reliefMeasures').bulkAdd([
+      { id: 'a', name: 'Akupressur', sortOrder: 0 },
+      { id: 'p', name: 'Pfefferminzöl', sortOrder: 1 },
+      { id: 'd', name: 'Duschen / Baden', sortOrder: 2 },
+      { id: 'k', name: 'Koffein', sortOrder: 3 },
+    ]);
+    await v4.table('reliefEntries').add(row('r1', { measureId: 'p' }));
+    v4.close();
+    const v5 = new AppDB(name);
+    await v5.open();
+    const after = await v5.table('reliefMeasures').toArray();
+    expect(after.find((r) => r.name === 'Akupressur')).toBeUndefined();
+    expect(after.find((r) => r.name === 'Pfefferminzöl')?.hidden).toBe(true);
+    expect(after.find((r) => r.name === 'Duschen / Baden')).toBeUndefined();
+    expect(after.filter((r) => r.name === 'Duschen' || r.name === 'Baden')).toHaveLength(2);
+    expect(after.find((r) => r.name === 'Koffein')?.group).toBe('food');
+    expect((await v5.table('symptoms').toArray()).every((s) => s.group)).toBe(true);
+    v5.close();
   });
 
   it('frische Installation: keine Schnappschüsse, Medikamente vorbelegt', async () => {

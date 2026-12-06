@@ -223,7 +223,7 @@ export async function saveCatalogItem(table: 'symptoms' | 'reliefMeasures', item
   const now = nowIso();
   if (item.id) return void (await t.update(item.id, { ...item, updatedAt: now }));
   const max = (await t.toArray()).reduce((x, y) => Math.max(x, y.sortOrder), -1);
-  await t.add({ id: newId(), name: item.name.trim(), withBody: !!item.withBody, hidden: false, sortOrder: max + 1, createdAt: now, updatedAt: now });
+  await t.add({ id: newId(), name: item.name.trim(), group: item.group ?? 'other', withBody: !!item.withBody, hidden: false, sortOrder: max + 1, createdAt: now, updatedAt: now });
 }
 
 type Stamp = { date: string; time: string | null; partOfDay: string | null };

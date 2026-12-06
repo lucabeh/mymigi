@@ -18,7 +18,12 @@ import {
 } from '../data/repo';
 import { db } from '../db/db';
 import { softDelete, undoDelete, UNDO_WINDOW_MS } from '../db/softDelete';
+import { GroupedChips } from '../components/GroupedChips';
+import { AutoText } from '../components/AutoText';
 import {
+  RELIEF_DETAIL_HINTS,
+  RELIEF_GROUPS,
+  SYMPTOM_GROUPS,
   BODY_REGIONS,
   CHECKIN_SCALES,
   RELIEF_RATINGS,
@@ -28,7 +33,8 @@ import {
   type Checkin,
   type ReliefEntry,
 } from '../domain/tracking';
-import { DEFAULT_PLAN, type ProphylaxisPlan } from '../domain/prophylaxis';
+import { DEFAULT_PLAN, upcoming, type ProphylaxisPlan } from '../domain/prophylaxis';
+import { formatLongDate } from '../lib/day';
 import { intensityLabel } from '../domain/episodes';
 import { settings, updateSetting } from '../state/app';
 import { closeSheet, openSheet } from '../state/sheets';
@@ -78,7 +84,8 @@ export function CheckinSheet({ id }: { id: string | null }) {
           low={CHECKIN_SCALES[k].low}
           high={CHECKIN_SCALES[k].high}
           word={(n) => scaleWord(CHECKIN_SCALES[k].words, n)}
-          gradient={GRADIENTS[k]}
+          gradient={GRADIENTS.redToGreen}
+          invert={k === 'stress'}
           value={v[k]}
           onChange={(n) => setV({ ...v, [k]: n })}
         />
@@ -137,13 +144,7 @@ export function SymptomSheet({ episodeId }: { episodeId: string | null }) {
       }
     >
       <p class="muted small">Auch ohne Kopfschmerz. Mehrere möglich.</p>
-      <div class={'chips' + (large ? ' chips--large' : '')}>
-        {catalog.map((c) => (
-          <button key={c.id} type="button" class={'chip' + (picked[c.id] ? ' is-on' : '')} aria-pressed={!!picked[c.id]} onClick={() => toggle(c.id)}>
-            {c.name}
-          </button>
-        ))}
-      </div>
+      <GroupedChips items={catalog} groups={SYMPTOM_GROUPS} table="symptoms" large={large} isOn={(id) => !!picked[id]} onTap={(c) => toggle(c.id)} />
       {!large &&
         catalog
           .filter((c) => picked[c.id])
@@ -199,20 +200,18 @@ export function ReliefSheet({ episodeId }: { episodeId: string | null }) {
     const latest = epId
       ? (await allPains()).filter((p) => p.episodeId === epId).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]
       : undefined;
-    await addRelief(c.id, stampCurrent(), epId, latest?.intensity ?? null);
+    const entry = await addRelief(c.id, stampCurrent(), epId, latest?.intensity ?? null);
     if (c.name === 'Atemübung') return openSheet({ type: 'breathing' });
-    showToast(`${c.name} eingetragen. Ob es geholfen hat, kannst du später ergänzen.`, { ms: 5000 });
-    closeSheet();
+    if (large) {
+      showToast(`${c.name} eingetragen. Ob es geholfen hat, kannst du später ergänzen.`, { ms: 5000 });
+      return closeSheet();
+    }
+    // Im Tag-Modus direkt „Was genau?“ und „Hat es geholfen?“ anbieten
+    openSheet({ type: 'reliefEdit', id: entry.id });
   }
   return (
     <Sheet title="Was tust du dir Gutes?" onClose={closeSheet} testId="sheet-relief">
-      <div class={'relief-grid' + (large ? ' relief-grid--large' : '')}>
-        {catalog.map((c) => (
-          <button key={c.id} class="relief-tile" onClick={() => pick(c)}>
-            {c.name}
-          </button>
-        ))}
-      </div>
+      <GroupedChips items={catalog} groups={RELIEF_GROUPS} table="reliefMeasures" large={large} onTap={pick} />
       <p class="muted small">Ein Tipp trägt die Maßnahme mit der Uhrzeit jetzt ein.</p>
       {!large && (
         <button class="link small" onClick={() => openSheet({ type: 'catalog', table: 'reliefMeasures' }, { stack: true })}>
@@ -228,12 +227,31 @@ export function ReliefEditSheet({ id }: { id: string }) {
   const catalog = useLive(() => listCatalog('reliefMeasures', true), [], [] as CatalogItem[]);
   if (!entry) return null;
   const name = catalog.find((c) => c.id === entry.measureId)?.name ?? 'Maßnahme';
+  const hints = RELIEF_DETAIL_HINTS[name] ?? [];
   return (
     <Sheet title={name} onClose={closeSheet} testId="sheet-relief-edit">
       <p class="muted small">
         {entry.time ? `${entry.time} Uhr` : ''}
         {entry.painBefore !== null ? ` · Schmerz vorher ${entry.painBefore} (${intensityLabel(entry.painBefore)})` : ''}
       </p>
+      <div class="field-group">
+        <AutoText
+          label="Was genau? (optional)"
+          value={entry.detail ?? ''}
+          placeholder={hints.length ? `z. B. ${hints.slice(0, 2).join(', ')}` : 'z. B. wo oder womit'}
+          onSave={(v) => updateRelief(id, { detail: v })}
+          key={entry.detail === undefined ? 'empty' : 'set'}
+        />
+        {hints.length > 0 && (
+          <div class="chips chips--small">
+            {hints.map((h) => (
+              <button key={h} type="button" class={'chip' + (entry.detail === h ? ' is-on' : '')} onClick={() => updateRelief(id, { detail: entry.detail === h ? '' : h })}>
+                {h}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <div class="field-group">
         <p class="field-label">Hat es geholfen?</p>
         <Chips
@@ -247,6 +265,11 @@ export function ReliefEditSheet({ id }: { id: string }) {
       <div class="field-group">
         <p class="field-label">Schmerz danach (optional)</p>
         <PainScale value={entry.painAfter} onChange={(n) => updateRelief(id, { painAfter: n })} />
+        {entry.painAfter !== null && (
+          <button class="link small" onClick={() => updateRelief(id, { painAfter: null })} data-testid="clear-pain-after">
+            Angabe entfernen
+          </button>
+        )}
       </div>
       <p class="muted small">Änderungen werden sofort gespeichert.</p>
       <button
@@ -265,27 +288,44 @@ export function ReliefEditSheet({ id }: { id: string }) {
 
 // ---------- Atemübung ----------
 
+const BOX = [
+  { key: 'ein', text: 'Einatmen' },
+  { key: 'halten-oben', text: 'Halten' },
+  { key: 'aus', text: 'Ausatmen' },
+  { key: 'halten-unten', text: 'Halten' },
+] as const;
+
+/** Box-Atmung: 4 Sekunden ein – halten – aus – halten. */
 export function BreathingSheet() {
   const large = migraineMode();
-  const [phase, setPhase] = useState<'ein' | 'aus'>('ein');
+  const [step, setStep] = useState(0);
+  const [sec, setSec] = useState(4);
   const [rounds, setRounds] = useState(0);
   useEffect(() => {
-    // 4 Sekunden ein, 6 Sekunden aus
     const t = setTimeout(() => {
-      setPhase(phase === 'ein' ? 'aus' : 'ein');
-      if (phase === 'aus') setRounds(rounds + 1);
-    }, phase === 'ein' ? 4000 : 6000);
+      if (sec > 1) return setSec(sec - 1);
+      setSec(4);
+      const next = (step + 1) % 4;
+      if (next === 0) setRounds(rounds + 1);
+      setStep(next);
+    }, 1000);
     return () => clearTimeout(t);
-  }, [phase, rounds]);
+  }, [sec, step, rounds]);
+  const phase = BOX[step];
   return (
-    <Sheet title="Atmen" onClose={closeSheet} testId="sheet-breathing">
+    <Sheet title="Box-Atmung" onClose={closeSheet} testId="sheet-breathing">
       <div class="breath">
         {/* Im Migräne-Modus ohne Bewegung – nur der Text wechselt */}
-        {!large && <div class={'breath__circle is-' + phase} aria-hidden="true" />}
+        {!large && (
+          <div class={'breath__circle is-' + phase.key} aria-hidden="true">
+            <span class="breath__count">{sec}</span>
+          </div>
+        )}
         <p class="breath__text" aria-live="polite">
-          {phase === 'ein' ? 'Einatmen …' : 'Langsam ausatmen …'}
+          {phase.text}
+          {large ? ` · ${sec}` : ''}
         </p>
-        <p class="muted small">{rounds > 0 ? `${rounds} Atemzüge` : '4 Sekunden ein, 6 Sekunden aus'}</p>
+        <p class="muted small">{rounds > 0 ? `${rounds} ${rounds === 1 ? 'Runde' : 'Runden'}` : 'je 4 Sekunden: ein – halten – aus – halten'}</p>
       </div>
       <button class="btn btn--ghost btn--wide" onClick={closeSheet}>
         Fertig
@@ -299,9 +339,11 @@ export function BreathingSheet() {
 export function CatalogSheet({ table }: { table: 'symptoms' | 'reliefMeasures' }) {
   const items = useLive(() => listCatalog(table, true), [table], [] as CatalogItem[]);
   const [draft, setDraft] = useState('');
+  const groups = table === 'symptoms' ? SYMPTOM_GROUPS : RELIEF_GROUPS;
+  const [group, setGroup] = useState<string>('other');
   const add = async () => {
     if (!draft.trim()) return;
-    await saveCatalogItem(table, { name: draft, withBody: false });
+    await saveCatalogItem(table, { name: draft, withBody: false, group });
     setDraft('');
   };
   return (
@@ -312,9 +354,11 @@ export function CatalogSheet({ table }: { table: 'symptoms' | 'reliefMeasures' }
           Hinzufügen
         </button>
       </div>
+      <Chips label="Bereich" options={groups.map((g) => ({ value: g.id, label: g.label }))} value={group} onChange={(g) => g && setGroup(g)} />
       <ul class="rows">
         {items.map((i) => (
-          <li key={i.id} class={i.hidden ? 'is-hidden' : ''}>
+          <li key={i.id} class={(i.hidden ? 'is-hidden ' : '') + `g-${i.group ?? 'other'}`}>
+            <span class="dot" style={{ background: 'var(--g-on)' }} />
             <span class="rows__main">{i.name}</span>
             <button class="btn btn--small btn--ghost" onClick={() => saveCatalogItem(table, { id: i.id, name: i.name, hidden: !i.hidden })}>
               {i.hidden ? 'Anzeigen' : 'Ausblenden'}
@@ -377,7 +421,24 @@ export function ProphylaxisSheet() {
         <span>Nächster Termin</span>
         <input class="input" type="date" value={p.nextDate} onInput={(e) => setP({ ...p, nextDate: (e.currentTarget as HTMLInputElement).value || p.nextDate })} data-testid="pro-next" />
       </label>
-      {num('intervalDays', 'Alle … Tage', '28 = alle 4 Wochen', 1)}
+      <div class="field-group">
+        <p class="field-label">Wie oft?</p>
+        <Chips
+          label="Abstand"
+          options={[
+            { value: 14, label: 'Alle 2 Wochen' },
+            { value: 28, label: 'Alle 4 Wochen' },
+            { value: 56, label: 'Alle 8 Wochen' },
+            { value: 84, label: 'Alle 12 Wochen' },
+          ]}
+          value={[14, 28, 56, 84].includes(p.intervalDays) ? p.intervalDays : null}
+          onChange={(v) => v && setP({ ...p, intervalDays: v })}
+        />
+        {num('intervalDays', 'Oder genau alle … Tage', '4 Wochen = 28 Tage', 1)}
+        <p class="small" data-testid="pro-preview">
+          Nächste Termine: {upcoming(p, 4).map((d) => formatLongDate(d).replace(/^(\w+), /, (_, w: string) => w.slice(0, 2) + ' ')).join(' → ')}
+        </p>
+      </div>
       {num('perPrescription', 'Dosen pro Rezept', '1 = monatlich, 3 = Vierteljahr', 1)}
       {num('atHome', 'Davon gerade zu Hause')}
       {num('reserve', 'Reserve, die immer zusätzlich da sein soll')}

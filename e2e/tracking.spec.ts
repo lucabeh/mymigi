@@ -9,7 +9,7 @@ test('Check-in mit Schiebereglern, alles optional, änderbar', async ({ page }) 
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2);
   await expect(mood).toHaveAttribute('aria-valuenow', '8');
   await sheet.getByRole('slider', { name: 'Stress' }).focus();
-  await page.keyboard.press('ArrowRight'); // ohne Wert startet bei 5 → 6
+  await page.keyboard.press('ArrowLeft'); // links = gestresster: Mitte 5 → Stress 6
   await page.getByTestId('save-checkin').click();
   await expect(page.getByTestId('tile-checkin')).toContainText('Befinden 8 · Stress 6');
   // Energie bleibt leer – fehlende Angaben sind kein Fehler
@@ -58,6 +58,17 @@ test('Selbsthilfe im Migräne-Modus, Bewertung später, Atemübung', async ({ pa
   await expect(page.getByTestId('sheet-episode').getByRole('button', { name: /Dunkler Raum/ })).toContainText('gut');
   await page.getByTestId('sheet-episode').getByRole('button', { name: 'Schließen' }).click();
 
+  // Tag-Modus: Koffein → direkt „Was genau?“, Schmerz danach wieder entfernbar
+  await page.getByTestId('tile-relief').click();
+  await page.getByTestId('sheet-relief').getByRole('button', { name: 'Koffein' }).click();
+  const k = page.getByTestId('sheet-relief-edit');
+  await k.getByRole('button', { name: 'Cola' }).click();
+  await k.getByRole('radio', { name: /^3 –/ }).click();
+  await k.getByTestId('clear-pain-after').click();
+  await expect(k.getByRole('slider', { name: 'Schmerzstärke' })).not.toHaveAttribute('aria-valuenow');
+  await k.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page.getByTestId('today')).toContainText('Koffein');
+
   await page.getByTestId('tile-relief').click();
   await page.getByTestId('sheet-relief').getByRole('button', { name: 'Atemübung' }).click();
   await expect(page.getByTestId('sheet-breathing')).toContainText('Einatmen');
@@ -71,6 +82,7 @@ test('Prophylaxe: einrichten, Rezept überfällig, erhalten, Termin erledigt', a
   await page.getByTestId('pro-next').fill('2026-12-16');
   await page.getByTestId('pro-atHome').fill('1');
   await page.getByTestId('pro-reserve').fill('1');
+  await expect(page.getByTestId('pro-preview')).toContainText('Mi 16. Dezember → Mi 13. Januar → Mi 10. Februar');
   await page.getByTestId('save-prophylaxis').click();
 
   const card = page.getByTestId('pro-card');

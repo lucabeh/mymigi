@@ -1653,13 +1653,29 @@ main {
   box-shadow: 0 20px 50px -20px rgb(176 111 116 / 0.6);
   transform: scale(0.6);
 }
+.breath__circle {
+  display: grid;
+  place-items: center;
+}
 .breath__circle.is-ein {
   transform: scale(1);
   transition: transform 4s ease-in-out;
 }
+.breath__circle.is-halten-oben {
+  transform: scale(1);
+}
 .breath__circle.is-aus {
   transform: scale(0.6);
-  transition: transform 6s ease-in-out;
+  transition: transform 4s ease-in-out;
+}
+.breath__circle.is-halten-unten {
+  transform: scale(0.6);
+}
+.breath__count {
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  color: var(--rose-deep);
+  opacity: 0.8;
 }
 .breath__text {
   font-family: var(--font-display);
@@ -1759,4 +1775,48 @@ main {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+
+/* ---------- Gruppierte, farbige Chips ---------- */
+.gchips {
+  display: grid;
+  gap: 14px;
+}
+.gchips__group {
+  display: grid;
+  gap: 6px;
+}
+.gchips__label {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--g-ink);
+}
+.gchip {
+  background: var(--g-bg);
+  border-color: var(--g-line);
+}
+.gchip.is-on {
+  background: var(--g-on);
+  border-color: var(--g-on);
+  color: #fff;
+}
+/* Themenfarben */
+.g-senses, .g-rest { --g-bg: #ece6f4; --g-line: #d7cde8; --g-on: #8a7fb0; --g-ink: #7a6fa0; }
+.g-stomach, .g-food { --g-bg: #f6e9da; --g-line: #ead3b8; --g-on: #b8875a; --g-ink: #a07750; }
+.g-body, .g-temp { --g-bg: #f5e1df; --g-line: #e8c6c3; --g-on: #b06f74; --g-ink: #a0646a; }
+.g-mind, .g-relax { --g-bg: #e3ece0; --g-line: #c9d8c4; --g-on: #6f8a69; --g-ink: #5f7559; }
+.g-move { --g-bg: #e2eceb; --g-line: #c6d9d6; --g-on: #5f8580; --g-ink: #557670; }
+.g-other { --g-bg: rgb(255 255 255 / 0.6); --g-line: var(--sand); --g-on: var(--text); --g-ink: var(--muted); }
+:root[data-mode='migraine'] .gchip {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--g-on) 45%, transparent);
+  color: var(--text);
+}
+:root[data-mode='migraine'] .gchip.is-on {
+  background: color-mix(in srgb, var(--g-on) 70%, #2b2027);
+  color: #f3e9e7;
+}
+:root[data-mode='migraine'] .gchips__label {
+  color: color-mix(in srgb, var(--g-on) 60%, var(--text));
 }

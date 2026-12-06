@@ -3,6 +3,8 @@
 export interface CatalogItem {
   id: string;
   name: string;
+  /** Themengruppe (Farbe und Reihenfolge) */
+  group?: string;
   /** Symptom mit Körperstellen (z. B. Kribbeln) */
   withBody?: boolean;
   hidden: boolean;
@@ -12,24 +14,46 @@ export interface CatalogItem {
   deletedAt?: string | null;
 }
 
-export const DEFAULT_SYMPTOMS: { name: string; withBody?: boolean }[] = [
-  { name: 'Übelkeit' },
-  { name: 'Erbrechen' },
-  { name: 'Lichtempfindlich' },
-  { name: 'Lärmempfindlich' },
-  { name: 'Geruchsempfindlich' },
-  { name: 'Aura / Sehstörung' },
-  { name: 'Kribbeln', withBody: true },
-  { name: 'Taubheitsgefühl', withBody: true },
-  { name: 'Schwindel' },
-  { name: 'Nacken verspannt' },
-  { name: 'Müde / erschöpft' },
-  { name: 'Konzentration schwer' },
-  { name: 'Wortfindung schwer' },
-  { name: 'Häufiges Gähnen' },
-  { name: 'Heißhunger' },
-  { name: 'Reizbar / gedrückt' },
-  { name: 'Kälte- / Wärmegefühl' },
+export interface Group {
+  id: string;
+  label: string;
+}
+
+export const SYMPTOM_GROUPS: Group[] = [
+  { id: 'senses', label: 'Sinne' },
+  { id: 'stomach', label: 'Magen' },
+  { id: 'body', label: 'Körper' },
+  { id: 'mind', label: 'Kopf & Stimmung' },
+  { id: 'other', label: 'Eigene' },
+];
+
+export const RELIEF_GROUPS: Group[] = [
+  { id: 'rest', label: 'Ruhe & Rückzug' },
+  { id: 'temp', label: 'Kälte & Wärme' },
+  { id: 'food', label: 'Essen & Trinken' },
+  { id: 'relax', label: 'Entspannung & Körper' },
+  { id: 'move', label: 'Luft & Bewegung' },
+  { id: 'other', label: 'Eigene' },
+];
+
+export const DEFAULT_SYMPTOMS: { name: string; group: string; withBody?: boolean }[] = [
+  { name: 'Lichtempfindlich', group: 'senses' },
+  { name: 'Lärmempfindlich', group: 'senses' },
+  { name: 'Geruchsempfindlich', group: 'senses' },
+  { name: 'Aura / Sehstörung', group: 'senses' },
+  { name: 'Übelkeit', group: 'stomach' },
+  { name: 'Erbrechen', group: 'stomach' },
+  { name: 'Heißhunger', group: 'stomach' },
+  { name: 'Kribbeln', group: 'body', withBody: true },
+  { name: 'Taubheitsgefühl', group: 'body', withBody: true },
+  { name: 'Schwindel', group: 'body' },
+  { name: 'Nacken verspannt', group: 'body' },
+  { name: 'Kälte- / Wärmegefühl', group: 'body' },
+  { name: 'Müde / erschöpft', group: 'mind' },
+  { name: 'Konzentration schwer', group: 'mind' },
+  { name: 'Wortfindung schwer', group: 'mind' },
+  { name: 'Häufiges Gähnen', group: 'mind' },
+  { name: 'Reizbar / gedrückt', group: 'mind' },
 ];
 
 export const BODY_REGIONS = [
@@ -64,23 +88,48 @@ export interface SymptomEntry {
   deletedAt?: string | null;
 }
 
-export const DEFAULT_RELIEF = [
-  'Dunkler Raum',
-  'Hinlegen / Schlafen',
-  'Kühlen',
-  'Wärme',
-  'Trinken',
-  'Etwas essen',
-  'Frische Luft',
-  'Stille',
-  'Massage',
-  'Akupressur',
-  'Pfefferminzöl',
-  'Duschen / Baden',
-  'Atemübung',
-  'Entspannung',
-  'Koffein',
+export const DEFAULT_RELIEF: { name: string; group: string }[] = [
+  { name: 'Dunkler Raum', group: 'rest' },
+  { name: 'Hinlegen / Schlafen', group: 'rest' },
+  { name: 'Stille', group: 'rest' },
+  { name: 'Kühlen', group: 'temp' },
+  { name: 'Wärme', group: 'temp' },
+  { name: 'Duschen', group: 'temp' },
+  { name: 'Baden', group: 'temp' },
+  { name: 'Trinken', group: 'food' },
+  { name: 'Etwas essen', group: 'food' },
+  { name: 'Koffein', group: 'food' },
+  { name: 'Atemübung', group: 'relax' },
+  { name: 'Entspannung', group: 'relax' },
+  { name: 'Massage', group: 'relax' },
+  { name: 'Frische Luft', group: 'move' },
 ];
+
+/** Aus früheren Versionen entfernt bzw. aufgeteilt */
+export const REMOVED_RELIEF = ['Akupressur', 'Pfefferminzöl', 'Duschen / Baden'];
+
+/** Vorschläge für „Was genau?“ */
+export const RELIEF_DETAIL_HINTS: Record<string, string[]> = {
+  Koffein: ['Kaffee', 'Espresso', 'Cola', 'Schwarztee', 'Mate'],
+  Kühlen: ['Kühlpack Nacken', 'Kühlpack Stirn', 'Kalter Waschlappen'],
+  Wärme: ['Wärmflasche', 'Kirschkernkissen', 'Wärmepflaster'],
+  Trinken: ['Wasser', 'Tee', 'Elektrolyte'],
+  Massage: ['Nacken', 'Schläfen', 'Schultern'],
+  Entspannung: ['Meditation', 'Progressive Muskelentspannung', 'Musik'],
+};
+
+/** Gruppe zu einem bekannten Namen (für ältere Einträge). */
+export function groupOf(name: string, table: 'symptoms' | 'reliefMeasures'): string {
+  const list = table === 'symptoms' ? DEFAULT_SYMPTOMS : DEFAULT_RELIEF;
+  return list.find((x) => x.name === name)?.group ?? 'other';
+}
+
+/** Nach Gruppen sortiert, für die Anzeige. */
+export function grouped(items: CatalogItem[], groups: Group[], table: 'symptoms' | 'reliefMeasures') {
+  return groups
+    .map((g) => ({ group: g, items: items.filter((i) => (i.group ?? groupOf(i.name, table)) === g.id) }))
+    .filter((x) => x.items.length);
+}
 
 /** „Hat geholfen?“ in 5 Stufen, später ergänzbar */
 export const RELIEF_RATINGS = ['gar nicht', 'kaum', 'etwas', 'gut', 'sehr gut'] as const;
@@ -88,6 +137,8 @@ export const RELIEF_RATINGS = ['gar nicht', 'kaum', 'etwas', 'gut', 'sehr gut'] 
 export interface ReliefEntry {
   id: string;
   measureId: string;
+  /** „Was genau?“ z. B. Kaffee, Kühlpack Nacken */
+  detail?: string;
   episodeId: string | null;
   date: string;
   time: string | null;
@@ -118,7 +169,8 @@ export interface Checkin {
 export const CHECKIN_SCALES = {
   mood: { label: 'Befinden', low: 'schlecht', high: 'sehr gut', words: ['sehr schlecht', 'schlecht', 'mäßig', 'okay', 'gut', 'sehr gut'] },
   energy: { label: 'Energie', low: 'leer', high: 'voller Energie', words: ['leer', 'sehr wenig', 'wenig', 'mittel', 'gut', 'viel'] },
-  stress: { label: 'Stress', low: 'entspannt', high: 'sehr gestresst', words: ['entspannt', 'ruhig', 'etwas', 'spürbar', 'hoch', 'sehr hoch'] },
+  // Anzeige umgedreht (links = sehr gestresst), gespeichert wird weiter die Stress-Stärke 0–10
+  stress: { label: 'Stress', low: 'sehr gestresst', high: 'entspannt', words: ['entspannt', 'ruhig', 'etwas', 'spürbar', 'hoch', 'sehr hoch'] },
 } as const;
 
 /** Wort zu einem Wert 0–10 (6 Stufen). */

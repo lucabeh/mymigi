@@ -1,5 +1,6 @@
 import { currentDay } from '../state/sleep';
 import { SleepCard } from '../components/SleepCard';
+import { Affirmation } from '../components/Affirmation';
 import { ChevronRight, Pill, Plus } from 'lucide-preact';
 import { useJournal } from '../data/today';
 import { activeEpisode, episodeDayNumber, intensityBand, isLongRunning, KIND_LABEL, whenLabel } from '../domain/episodes';
@@ -30,8 +31,9 @@ export function Home() {
       <header class="page-header">
         <p class="kicker">{formatLongDate(today)}</p>
         <h1>{greeting(now)}.</h1>
-        <p class="lede">Wie geht es dir heute?</p>
       </header>
+
+      <Affirmation />
 
       <SleepCard />
 

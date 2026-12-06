@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Sheet } from '../components/Sheet';
+import { Disclosure } from '../components/Disclosure';
 import { TensionToggle } from '../components/TensionToggle';
 import { HeadMap } from '../components/HeadMap';
 import { locationSummary } from '../domain/head';
@@ -269,10 +270,9 @@ function PainSheet({ episodeId }: { episodeId: string | null }) {
     >
       <PainScale large={large} value={value} onChange={setValue} />
       {!large && (
-        <details class="more">
-          <summary>Nicht jetzt, sondern früher?</summary>
+        <Disclosure label="Nicht jetzt, sondern früher?">
           <WhenPicker value={when} onChange={setWhen} />
-        </details>
+        </Disclosure>
       )}
     </Sheet>
   );
@@ -538,8 +538,7 @@ function EpisodeSheet({ id }: { id: string }) {
       <AutoText label="Notizen" multiline value={ep.notes ?? ''} onSave={(v) => updateEpisode(id, { notes: v })} />
       <p class="muted small">Symptome und Selbsthilfe kommen im nächsten Schritt dazu.</p>
 
-      <details class="more">
-        <summary>Angaben ändern oder löschen</summary>
+      <Disclosure label="Angaben ändern oder löschen" testId="episode-more">
         <TensionToggle kind={ep.kind} onChange={(k) => set({ kind: k })} />
         <WhenPicker label="Beginn" value={{ date: ep.startDate, partOfDay: ep.startPart }} onChange={(w) => set({ startDate: w.date, startPart: w.partOfDay })} />
         {ep.endDate ? (
@@ -564,7 +563,7 @@ function EpisodeSheet({ id }: { id: string }) {
         >
           Episode löschen
         </button>
-      </details>
+      </Disclosure>
     </Sheet>
   );
 }

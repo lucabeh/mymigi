@@ -5,11 +5,20 @@ export interface Settings {
   dayStartHour: number;
   /** Migräne-Modus aktiv (bleibt bis zum Beenden aktiv). */
   migraineMode: boolean;
+  /** Affirmation auf der Startseite */
+  affirmationsOn: boolean;
+  /** Eigene Sätze */
+  ownAffirmations: string[];
+  /** Nur eigene Sätze zeigen */
+  onlyOwnAffirmations: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   dayStartHour: 4,
   migraineMode: false,
+  affirmationsOn: true,
+  ownAffirmations: [],
+  onlyOwnAffirmations: false,
 };
 
 export async function loadSettings(db: AppDB): Promise<Settings> {

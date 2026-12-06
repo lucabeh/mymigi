@@ -100,10 +100,10 @@ describe('Migrationen', () => {
 describe('Einstellungen', () => {
   it('liefert Standardwerte und speichert Änderungen', async () => {
     const db = new AppDB(freshName());
-    expect(await loadSettings(db)).toEqual({ dayStartHour: 4, migraineMode: false });
+    expect(await loadSettings(db)).toMatchObject({ dayStartHour: 4, migraineMode: false, affirmationsOn: true });
     await saveSetting(db, 'migraineMode', true);
     await saveSetting(db, 'dayStartHour', 5);
-    expect(await loadSettings(db)).toEqual({ dayStartHour: 5, migraineMode: true });
+    expect(await loadSettings(db)).toMatchObject({ dayStartHour: 5, migraineMode: true });
     db.close();
   });
 });

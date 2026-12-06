@@ -127,6 +127,8 @@ export function SettingsScreen() {
 
       <MedicationSettings />
 
+      <AffirmationSettings />
+
       <section class="card">
         <h2 class="card__title">Deine Daten</h2>
         <p class="muted small">
@@ -368,6 +370,65 @@ function MedicationSettings() {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+function AffirmationSettings() {
+  const s = settings.value;
+  const [draft, setDraft] = useState('');
+  const add = async () => {
+    const t = draft.trim();
+    if (!t) return;
+    await updateSetting('ownAffirmations', [...s.ownAffirmations, t]);
+    setDraft('');
+  };
+  return (
+    <section class="card">
+      <h2 class="card__title">Affirmationen</h2>
+      <p class="muted small">Ein ruhiger Satz auf der Startseite, jeden Tag ein anderer. Antippen zeigt einen weiteren.</p>
+      <label class="switch">
+        <input type="checkbox" checked={s.affirmationsOn} onChange={(e) => updateSetting('affirmationsOn', (e.currentTarget as HTMLInputElement).checked)} data-testid="aff-on" />
+        <span>Auf der Startseite zeigen</span>
+      </label>
+      <label class="switch">
+        <input
+          type="checkbox"
+          checked={s.onlyOwnAffirmations}
+          disabled={!s.ownAffirmations.length}
+          onChange={(e) => updateSetting('onlyOwnAffirmations', (e.currentTarget as HTMLInputElement).checked)}
+        />
+        <span>Nur meine eigenen Sätze</span>
+      </label>
+      <div class="add-row">
+        <input
+          class="input"
+          value={draft}
+          placeholder="Eigener Satz, z. B. „Ich darf heute langsam sein.“"
+          onInput={(e) => setDraft((e.currentTarget as HTMLInputElement).value)}
+          onKeyDown={(e) => e.key === 'Enter' && add()}
+          data-testid="aff-input"
+        />
+        <button class="btn btn--small" onClick={add} disabled={!draft.trim()} data-testid="aff-add">
+          Hinzufügen
+        </button>
+      </div>
+      {s.ownAffirmations.length > 0 && (
+        <ul class="rows">
+          {s.ownAffirmations.map((a, i) => (
+            <li key={i}>
+              <span class="rows__main">{a}</span>
+              <button
+                class="icon-btn small"
+                aria-label={`„${a}“ entfernen`}
+                onClick={() => updateSetting('ownAffirmations', s.ownAffirmations.filter((_, k) => k !== i))}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

@@ -54,7 +54,7 @@ test('Migräne starten → Schmerz → Medikament → Wirkung später → beende
   await expect(page.getByTestId('sheet-episode').getByLabel('Notizen')).toHaveValue('Nach dem Sport');
 
   // Löschen mit Rückgängig (unter „Angaben ändern“)
-  await page.getByTestId('sheet-episode').getByText('Angaben ändern oder löschen').click();
+  await page.getByTestId('episode-more').click();
   await page.getByTestId('sheet-episode').getByRole('button', { name: 'Episode löschen' }).click();
   await expect(page.getByTestId('journal-episode')).toHaveCount(0);
   await page.getByRole('button', { name: 'Rückgängig' }).click();
@@ -159,23 +159,59 @@ test('Standard ist Migräne; „eher Spannungskopfschmerz“ zählt getrennt', a
   await expect(page.getByTestId('journal-episode')).toContainText('Spannungskopfschmerz');
 });
 
-test('Ich gehe schlafen / Ich bin wach: kein Duplikat, Tag wechselt, Zeiten änderbar', async ({ page }) => {
+test('Schlafen → Nachthimmel mit nur „wach“ oder „Migräne“ → wach → Tag-Ansicht', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T22:30:00+01:00'));
   await page.goto('./');
   await expect(page.locator('.kicker').first()).toContainText('Samstag');
+  await expect(page.getByTestId('wake-up')).toHaveCount(0); // tagsüber nur „schlafen“
   await page.getByTestId('go-to-bed').click();
-  await expect(page.getByTestId('sleep-status')).toHaveText('Im Bett seit 22:30');
-  // Nach dem Zubettgehen gehört alles zum nächsten Tag
-  await expect(page.locator('.kicker').first()).toContainText('Sonntag');
 
+  // Nachtansicht: Sternenhimmel, keine Navigation, nur zwei Möglichkeiten
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'night');
+  await expect(page.getByTestId('night-home')).toContainText('Nacht von Sa auf So');
+  await expect(page.getByTestId('night-home')).toContainText('Im Bett seit 22:30');
+  await expect(page.getByRole('navigation')).toHaveCount(0);
+  await expect(page.getByTestId('go-to-bed')).toHaveCount(0);
+
+  // Migräne in der Nacht → Migräne-Modus; beenden → zurück in die Nacht
+  await page.clock.setFixedTime(new Date('2026-12-06T03:00:00+01:00'));
+  await page.getByTestId('night-migraine').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'migraine');
+  await page.getByTestId('m-pain').click();
+  await page.getByTestId('sheet-pain').getByRole('radio', { name: /^6 –/ }).click();
+  await page.getByTestId('save-pain').click();
+  await page.getByTestId('migraine-off').click();
+  await page.getByTestId('exit-keep').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'night');
+
+  // Morgens: wach → normale Ansicht, Migräne gehört zu Sonntag „In der Nacht“
   await page.clock.setFixedTime(new Date('2026-12-06T07:15:00+01:00'));
   await page.reload();
   await page.getByTestId('wake-up').click();
-  await page.getByTestId('wake-up').click(); // aus Versehen doppelt
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'day');
   await expect(page.getByTestId('sleep-status')).toHaveText('Letzte Nacht 8 h 45 min · 22:30–07:15');
+  await expect(page.getByTestId('active-episode')).toContainText('Seit Nacht von Sa auf So');
 
+  // Zeiten änderbar
   await page.getByTestId('sleep-status').click();
   await page.getByTestId('sheet-sleep').getByLabel('Ins Bett: Uhrzeit').fill('23:00');
   await page.getByTestId('sheet-sleep').getByLabel('Ins Bett: Uhrzeit').blur();
   await expect(page.getByTestId('sheet-sleep')).toContainText('8 h 15 min');
+});
+
+test('„Doch noch nicht schlafen“ bringt die Tag-Ansicht zurück', async ({ page }) => {
+  await page.goto('./');
+  await page.getByTestId('go-to-bed').click();
+  await page.getByTestId('not-yet').click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'day');
+  await expect(page.getByTestId('go-to-bed')).toBeVisible();
+});
+
+test('Affirmation: eigener Satz, nur eigene zeigen', async ({ page }) => {
+  await page.goto('./#/einstellungen');
+  await page.getByTestId('aff-input').fill('Ich bin genug.');
+  await page.getByTestId('aff-add').click();
+  await page.getByText('Nur meine eigenen Sätze').click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Home' }).click();
+  await expect(page.getByTestId('affirmation')).toHaveText('Ich bin genug.');
 });

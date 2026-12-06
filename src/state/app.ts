@@ -23,11 +23,14 @@ export async function setMigraineMode(on: boolean) {
   applyMode(on);
 }
 
-function applyMode(on: boolean) {
-  document.documentElement.dataset.mode = on ? 'migraine' : 'day';
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', on ? APP.themeColorMigraine : APP.themeColorDay);
+export type Mode = 'day' | 'migraine' | 'night';
+
+/** Setzt Farbschema und Statusleisten-Farbe. */
+export function applyMode(mode: Mode | boolean) {
+  const m: Mode = mode === true ? 'migraine' : mode === false ? 'day' : mode;
+  document.documentElement.dataset.mode = m;
+  const color = m === 'migraine' ? APP.themeColorMigraine : m === 'night' ? APP.themeColorNight : APP.themeColorDay;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
 }
 
 /** Bittet den Browser, die Daten nicht automatisch zu löschen. */

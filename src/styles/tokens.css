@@ -88,3 +88,22 @@
   --band-3: #7a4b52;
   --band-4: #8c4f5a;
 }
+
+/* Nacht: tiefer Nachthimmel mit Sternen, gedämpft */
+:root[data-mode='night'] {
+  --bg: #1b1a2e;
+  --bg-wash: radial-gradient(70% 45% at 85% 8%, rgb(120 108 170 / 0.28) 0%, transparent 70%),
+    radial-gradient(90% 50% at 10% 100%, rgb(110 70 110 / 0.35) 0%, transparent 70%),
+    linear-gradient(180deg, #15152a 0%, #1d1b33 45%, #2a2238 100%);
+  --surface: rgb(255 255 255 / 0.06);
+  --surface-2: rgb(255 255 255 / 0.08);
+  --text: #e6e0ee;
+  --muted: #a9a2bd;
+  --line: rgb(255 255 255 / 0.12);
+  --accent: #cdb9e6;
+  --accent-soft: rgb(205 185 230 / 0.16);
+  --glass: rgb(255 255 255 / 0.07);
+  --glass-line: rgb(255 255 255 / 0.14);
+  --shadow: none;
+  color-scheme: dark;
+}

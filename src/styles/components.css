@@ -524,6 +524,7 @@ main {
 .sheet {
   border: 0;
   padding: 0;
+  overflow: hidden;
   margin: auto auto 0;
   width: 100%;
   max-width: 560px;
@@ -539,6 +540,7 @@ main {
   background: var(--cream-2);
   border-radius: 28px 28px 0 0;
   max-height: 92dvh;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   animation: sheet-in 300ms var(--ease) both;
@@ -565,6 +567,10 @@ main {
 }
 .sheet__body {
   overflow-y: auto;
+  min-height: 0; /* sonst lässt sich ein langes Sheet nicht bis unten scrollen */
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 8px 20px 20px;
   display: grid;
   gap: 18px;
@@ -1109,18 +1115,31 @@ main {
 }
 .more {
   border-top: 1px solid var(--sand);
-  padding-top: 12px;
+  padding-top: 6px;
 }
-.more[open] {
-  display: grid;
-  gap: 16px;
-}
-.more summary {
-  cursor: pointer;
-  color: var(--muted);
-  min-height: 40px;
+.more__toggle {
+  width: 100%;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 2px;
+  text-align: left;
+}
+.more__toggle svg {
+  transition: transform var(--t) var(--ease);
+}
+.more.is-open .more__toggle svg {
+  transform: rotate(180deg);
+}
+.more__body {
+  display: grid;
+  gap: 16px;
+  padding: 6px 0 8px;
 }
 .btn--xl {
   min-height: 64px;
@@ -1387,4 +1406,137 @@ main {
 }
 .round.is-quiet {
   opacity: 0.55;
+}
+
+/* ---------- Nachtansicht ---------- */
+:root[data-mode='night'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 27% 9%, #fff 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 41% 26%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 14%, #fff 50%, transparent 51%),
+    radial-gradient(1.6px 1.6px at 69% 31%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 81% 21%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 93% 38%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 7% 44%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 22% 57%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 36% 71%, #fff 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 52% 49%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 64% 66%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 77% 58%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 89% 75%, #fff 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 15% 86%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 46% 92%, #fff 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 72% 88%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 33% 38%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 86% 6%, #fff 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 4% 70%, #fff 50%, transparent 51%);
+  opacity: 0.7;
+  animation: twinkle 7s ease-in-out infinite alternate;
+}
+@keyframes twinkle {
+  to {
+    opacity: 0.45;
+  }
+}
+.shell--night {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 24px);
+}
+.page--night {
+  min-height: calc(100dvh - 80px);
+  align-content: start;
+  gap: 28px;
+  position: relative;
+}
+.moon {
+  position: absolute;
+  top: -6px;
+  right: 6px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fbf4e6, #e6dcc8 60%, #cfc3b0);
+  box-shadow: 0 0 40px 10px rgb(246 236 214 / 0.18);
+  -webkit-mask: radial-gradient(circle at 72% 32%, transparent 36%, #000 37%);
+  mask: radial-gradient(circle at 72% 32%, transparent 36%, #000 37%);
+}
+.night-actions {
+  display: grid;
+  justify-items: center;
+  gap: 26px;
+  margin-top: 6vh;
+}
+.round--big {
+  font-size: 1rem;
+}
+.round--big svg {
+  padding: 30px;
+}
+:root[data-mode='night'] .round svg {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.16);
+  box-shadow: 0 0 30px -6px rgb(205 185 230 / 0.35);
+  color: #f3e9c9;
+}
+.night-migraine {
+  min-height: 60px;
+  padding: 0 32px;
+  border-radius: 999px;
+  border: 1px solid rgb(212 154 157 / 0.45);
+  background: rgb(212 154 157 / 0.12);
+  color: #ecd3d4;
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+}
+:root[data-mode='night'] .soft-btn {
+  justify-self: center;
+}
+:root[data-mode='night'] .toast {
+  background: #2c2942;
+  color: var(--text);
+}
+:root[data-mode='night'] .sheet__inner {
+  background: #24223a;
+}
+
+/* ---------- Affirmation ---------- */
+.affirmation {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 0 4px;
+  margin-top: -10px;
+}
+.affirmation__text {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  color: var(--rose-deep);
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+.switch input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--rose-deep);
+}
+.add-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+:root[data-mode='night'] .toast__action,
+:root[data-mode='migraine'] .toast__action {
+  color: var(--accent);
 }

@@ -10,6 +10,7 @@ export const APP = {
   /** Farbe der Statusleiste im Tag-Modus / Migräne-Modus */
   themeColorDay: '#F4E0DD',
   themeColorMigraine: '#2B2027',
+  themeColorNight: '#1B1A2E',
 } as const;
 
 /**

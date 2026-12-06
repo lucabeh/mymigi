@@ -4,7 +4,7 @@ import { AppDB } from '../db/db';
 import { sleepMinutes } from '../domain/sleep';
 import {
   addIntake, addPain, allEpisodes, allPains, endEpisode, getActiveEpisode, listMedications, saveMedication,
-  softDeleteEpisode, startEpisode, stampNow, goToBed, wakeUp, sleepTable,
+  softDeleteEpisode, startEpisode, stampNow, goToBed, wakeUp, sleepTable, saveCheckin, checkins,
 } from './repo';
 
 const names: string[] = [];
@@ -66,6 +66,14 @@ describe('Episoden-Ablauf', () => {
     expect(all[0].date).toBe('2026-12-05');
     expect(sleepMinutes(all[0].bedtime!, all[0].wakeTime!)).toBe(525 + 5 - 5); // 22:35 → 07:20
     void undoBed;
+  });
+
+  it('Check-in: neu anlegen und ändern, fehlende Werte bleiben leer', async () => {
+    const db = fresh();
+    const id = await saveCheckin({ id: undefined, date: '2026-12-06', time: '10:00', partOfDay: 'vormittags', mood: 8 }, db);
+    expect(await checkins(db).get(id)).toMatchObject({ id, mood: 8, energy: null, stress: null });
+    await saveCheckin({ id, date: '2026-12-06', time: '10:00', partOfDay: 'vormittags', stress: 3 }, db);
+    expect(await checkins(db).get(id)).toMatchObject({ mood: 8, stress: 3 });
   });
 
   it('Rückgängig nach „Ich gehe schlafen“ entfernt den Eintrag', async () => {

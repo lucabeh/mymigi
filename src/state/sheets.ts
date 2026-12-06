@@ -12,6 +12,13 @@ export type SheetRequest =
   | { type: 'episode'; id: string }
   | { type: 'med'; id: string | null }
   | { type: 'sleep'; id: string }
+  | { type: 'checkin'; id: string | null }
+  | { type: 'symptoms'; episodeId: string | null }
+  | { type: 'relief'; episodeId: string | null }
+  | { type: 'reliefEdit'; id: string }
+  | { type: 'breathing' }
+  | { type: 'prophylaxis' }
+  | { type: 'catalog'; table: 'symptoms' | 'reliefMeasures' }
   | { type: 'askMigraineMode' }
   | { type: 'exitMigraine'; episodeId: string };
 

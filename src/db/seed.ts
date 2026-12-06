@@ -1,6 +1,7 @@
 import type { Transaction } from 'dexie';
 import { DEFAULT_MEDICATIONS, REMOVED_DEFAULTS, type Medication } from '../domain/meds';
 import { newId, nowIso } from '../lib/ids';
+import { DEFAULT_RELIEF, DEFAULT_SYMPTOMS } from '../domain/tracking';
 
 export function defaultMedications(): Medication[] {
   const now = nowIso();
@@ -20,6 +21,7 @@ export function defaultMedications(): Medication[] {
 export async function seedCatalogs(tx: Transaction) {
   const meds = tx.table('medications');
   if ((await meds.count()) === 0) await meds.bulkAdd(defaultMedications());
+  await seedTrackingCatalogs(tx);
 }
 
 /**
@@ -49,4 +51,17 @@ export async function adjustMedicationsV3(tx: Transaction) {
       updatedAt: now,
     });
   }
+}
+
+function catalogRows(names: { name: string; withBody?: boolean }[]) {
+  const now = nowIso();
+  return names.map((n, i) => ({ id: newId(), name: n.name, withBody: !!n.withBody, hidden: false, sortOrder: i, createdAt: now, updatedAt: now }));
+}
+
+/** Version 4: Symptome und Selbsthilfe-Maßnahmen vorbelegen (falls leer). */
+export async function seedTrackingCatalogs(tx: Transaction) {
+  const sym = tx.table('symptoms');
+  if ((await sym.count()) === 0) await sym.bulkAdd(catalogRows(DEFAULT_SYMPTOMS));
+  const rel = tx.table('reliefMeasures');
+  if ((await rel.count()) === 0) await rel.bulkAdd(catalogRows(DEFAULT_RELIEF.map((name) => ({ name }))));
 }

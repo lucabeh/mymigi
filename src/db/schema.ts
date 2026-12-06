@@ -1,5 +1,5 @@
 import type { Transaction } from 'dexie';
-import { adjustMedicationsV3, seedCatalogs } from './seed';
+import { adjustMedicationsV3, seedCatalogs, seedTrackingCatalogs } from './seed';
 
 /**
  * Versioniertes Datenbankschema.
@@ -96,6 +96,15 @@ export const SCHEMA_VERSIONS: SchemaVersion[] = [
     version: 3,
     stores: {},
     upgrade: (tx) => adjustMedicationsV3(tx),
+  },
+  {
+    // Phase 2b: Symptome und Selbsthilfe vorbelegen; Indizes für Check-ins/Einträge
+    version: 4,
+    stores: {
+      symptomEntries: 'id, date, episodeId, symptomId',
+      reliefEntries: 'id, date, episodeId, measureId',
+    },
+    upgrade: (tx) => seedTrackingCatalogs(tx),
   },
 ];
 

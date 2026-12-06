@@ -1,3 +1,4 @@
+import type { ProphylaxisPlan } from '../domain/prophylaxis';
 import type { AppDB } from './db';
 
 export interface Settings {
@@ -11,6 +12,8 @@ export interface Settings {
   ownAffirmations: string[];
   /** Nur eigene Sätze zeigen */
   onlyOwnAffirmations: boolean;
+  /** Prophylaxe-Plan (nur lokal, von ihr eingetragen) */
+  prophylaxis: ProphylaxisPlan | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   affirmationsOn: true,
   ownAffirmations: [],
   onlyOwnAffirmations: false,
+  prophylaxis: null,
 };
 
 export async function loadSettings(db: AppDB): Promise<Settings> {

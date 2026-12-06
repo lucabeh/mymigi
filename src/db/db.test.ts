@@ -86,6 +86,10 @@ describe('Migrationen', () => {
     expect(meds.find((m) => m.name === 'Sumatriptan')?.hidden).toBe(true);
     expect(meds.filter((m) => m.name === 'Eletriptan')).toHaveLength(1);
     v3.close();
+    const v4 = new AppDB(name);
+    await v4.open();
+    expect((await v4.table('symptoms').toArray()).some((s) => s.name === 'Kribbeln' && s.withBody)).toBe(true);
+    v4.close();
   });
 
   it('frische Installation: keine Schnappschüsse, Medikamente vorbelegt', async () => {
@@ -93,6 +97,8 @@ describe('Migrationen', () => {
     await db.open();
     expect(await db.snapshots.count()).toBe(0);
     expect((await db.table('medications').orderBy('sortOrder').toArray()).map((m) => m.name)).toEqual(['Naproxen', 'Ibuprofen', 'Eletriptan']);
+    expect(await db.table('symptoms').count()).toBeGreaterThan(10);
+    expect(await db.table('reliefMeasures').count()).toBeGreaterThan(10);
     db.close();
   });
 });
@@ -161,7 +167,7 @@ describe('Backup', () => {
     const db = new AppDB(freshName());
     await db.table('sleep').add(row('s1'));
     const files = unzipSync(buildCsvZip(await buildBackup(db)));
-    expect(Object.keys(files).sort()).toEqual(['medications.csv', 'sleep.csv']);
+    expect(Object.keys(files).sort()).toEqual(['medications.csv', 'reliefMeasures.csv', 'sleep.csv', 'symptoms.csv']);
     expect([...files['sleep.csv'].slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8-BOM für Excel
     expect(strFromU8(files['sleep.csv'])).toContain('id;date;createdAt;updatedAt');
     db.close();

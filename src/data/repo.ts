@@ -13,6 +13,7 @@ import {
   type PartOfDay,
 } from '../domain/episodes';
 import type { IntakeReason, MedIntake, Medication } from '../domain/meds';
+import type { CatalogItem, Checkin, ReliefEntry, SymptomEntry } from '../domain/tracking';
 
 const alive = <T extends { deletedAt?: string | null }>(x: T) => !x.deletedAt;
 
@@ -202,4 +203,76 @@ export async function allPains(d: AppDB = db) {
 }
 export async function allIntakes(d: AppDB = db) {
   return (await intakes(d).toArray()).filter(alive);
+}
+
+// ---------- Symptome, Selbsthilfe, Check-in ----------
+
+export const symptomCatalog = (d: AppDB = db) => d.table<CatalogItem, string>('symptoms');
+export const reliefCatalog = (d: AppDB = db) => d.table<CatalogItem, string>('reliefMeasures');
+export const symptomEntries = (d: AppDB = db) => d.table<SymptomEntry, string>('symptomEntries');
+export const reliefEntries = (d: AppDB = db) => d.table<ReliefEntry, string>('reliefEntries');
+export const checkins = (d: AppDB = db) => d.table<Checkin, string>('checkins');
+
+export async function listCatalog(table: 'symptoms' | 'reliefMeasures', includeHidden = false, d: AppDB = db) {
+  const all = (await d.table<CatalogItem, string>(table).orderBy('sortOrder').toArray()).filter(alive);
+  return includeHidden ? all : all.filter((x) => !x.hidden);
+}
+
+export async function saveCatalogItem(table: 'symptoms' | 'reliefMeasures', item: Partial<CatalogItem> & { name: string }, d: AppDB = db) {
+  const t = d.table<CatalogItem, string>(table);
+  const now = nowIso();
+  if (item.id) return void (await t.update(item.id, { ...item, updatedAt: now }));
+  const max = (await t.toArray()).reduce((x, y) => Math.max(x, y.sortOrder), -1);
+  await t.add({ id: newId(), name: item.name.trim(), withBody: !!item.withBody, hidden: false, sortOrder: max + 1, createdAt: now, updatedAt: now });
+}
+
+type Stamp = { date: string; time: string | null; partOfDay: string | null };
+
+export async function addSymptoms(
+  items: { symptomId: string; level: number | null; bodyRegions: string[] }[],
+  at: Stamp,
+  episodeId: string | null,
+  d: AppDB = db,
+) {
+  const now = nowIso();
+  await symptomEntries(d).bulkAdd(items.map((i) => ({ id: newId(), ...i, ...at, episodeId, createdAt: now, updatedAt: now })));
+}
+
+export async function addRelief(measureId: string, at: Stamp, episodeId: string | null, painBefore: number | null, d: AppDB = db) {
+  const now = nowIso();
+  const r: ReliefEntry = { id: newId(), measureId, ...at, episodeId, painBefore, painAfter: null, rating: null, createdAt: now, updatedAt: now };
+  await reliefEntries(d).add(r);
+  return r;
+}
+
+export async function updateRelief(id: string, patch: Partial<ReliefEntry>, d: AppDB = db) {
+  await reliefEntries(d).update(id, { ...patch, updatedAt: nowIso() });
+}
+
+export async function saveCheckin(input: Partial<Checkin> & Stamp, d: AppDB = db): Promise<string> {
+  const now = nowIso();
+  const { id: existingId, ...c } = input;
+  if (existingId) {
+    await checkins(d).update(existingId, { ...c, updatedAt: now });
+    return existingId;
+  }
+  const id = newId();
+  await checkins(d).add({ mood: null, energy: null, stress: null, note: '', ...c, id, createdAt: now, updatedAt: now } as Checkin);
+  return id;
+}
+
+export async function allSymptomEntries(d: AppDB = db) {
+  return (await symptomEntries(d).toArray()).filter(alive);
+}
+export async function allReliefEntries(d: AppDB = db) {
+  return (await reliefEntries(d).toArray()).filter(alive);
+}
+export async function allCheckins(d: AppDB = db) {
+  return (await checkins(d).toArray()).filter(alive);
+}
+
+/** Prophylaxe-Termin als erledigt protokollieren. */
+export async function logProphylaxis(date: string, name: string, d: AppDB = db) {
+  const now = nowIso();
+  await d.table('appointments').add({ id: newId(), kind: 'prophylaxis', date, name, done: true, createdAt: now, updatedAt: now });
 }

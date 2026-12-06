@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Sheet } from '../components/Sheet';
+import { RELIEF_RATINGS, SYMPTOM_LEVELS, bodyLabel, type CatalogItem, type ReliefEntry, type SymptomEntry } from '../domain/tracking';
+import { BreathingSheet, CatalogSheet, CheckinSheet, ProphylaxisSheet, ReliefEditSheet, ReliefSheet, SymptomSheet } from './TrackingSheets';
 import { Disclosure } from '../components/Disclosure';
 import { TensionToggle } from '../components/TensionToggle';
 import { HeadMap } from '../components/HeadMap';
@@ -25,6 +27,9 @@ import {
   startEpisode,
   updateEpisode,
   updateIntake,
+  allSymptomEntries,
+  allReliefEntries,
+  listCatalog,
   sleepTable,
   updateSleep,
 } from '../data/repo';
@@ -115,6 +120,20 @@ function SheetSwitch({ req }: { req: SheetRequest }) {
       return <MedSheet id={req.id} />;
     case 'sleep':
       return <SleepSheet id={req.id} />;
+    case 'checkin':
+      return <CheckinSheet id={req.id} />;
+    case 'symptoms':
+      return <SymptomSheet episodeId={req.episodeId} />;
+    case 'relief':
+      return <ReliefSheet episodeId={req.episodeId} />;
+    case 'reliefEdit':
+      return <ReliefEditSheet id={req.id} />;
+    case 'breathing':
+      return <BreathingSheet />;
+    case 'prophylaxis':
+      return <ProphylaxisSheet />;
+    case 'catalog':
+      return <CatalogSheet table={req.table} />;
     case 'askMigraineMode':
       return <AskModeSheet />;
     case 'exitMigraine':
@@ -442,6 +461,10 @@ function EpisodeSheet({ id }: { id: string }) {
   );
   const intakeList = useLive(async () => (await intakes().where('episodeId').equals(id).toArray()).filter((i) => !i.deletedAt), [id], [] as MedIntake[]);
   const meds = useLive(() => listMedications(db, true), [], [] as Medication[]);
+  const symList = useLive(async () => (await allSymptomEntries()).filter((x) => x.episodeId === id), [id], [] as SymptomEntry[]);
+  const relList = useLive(async () => (await allReliefEntries()).filter((x) => x.episodeId === id), [id], [] as ReliefEntry[]);
+  const symCat = useLive(() => listCatalog('symptoms', true), [], [] as CatalogItem[]);
+  const relCat = useLive(() => listCatalog('reliefMeasures', true), [], [] as CatalogItem[]);
   if (!ep || ep.deletedAt) return null;
   const set = (patch: Partial<Episode>) => {
     const next = { ...ep, ...patch };
@@ -535,8 +558,67 @@ function EpisodeSheet({ id }: { id: string }) {
         )}
       </section>
 
+      <section class="sub">
+        <div class="sub__head">
+          <h3>Symptome</h3>
+          <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'symptoms', episodeId: id }, { stack: true })}>
+            + Symptome
+          </button>
+        </div>
+        {symList.length === 0 ? (
+          <p class="muted small">Keine Symptome eingetragen.</p>
+        ) : (
+          <ul class="rows">
+            {symList.map((x) => (
+              <li key={x.id}>
+                <span class="rows__main">
+                  {symCat.find((c) => c.id === x.symptomId)?.name ?? 'Symptom'}
+                  {x.level ? <span class="muted small"> · {SYMPTOM_LEVELS[x.level - 1]}</span> : null}
+                  {x.bodyRegions.length ? <span class="muted small"> · {x.bodyRegions.map(bodyLabel).join(', ')}</span> : null}
+                </span>
+                <button
+                  class="icon-btn small"
+                  aria-label="Symptom löschen"
+                  onClick={async () => {
+                    await softDelete(db, 'symptomEntries', x.id);
+                    undoToast('Symptom gelöscht.', () => undoDelete(db, 'symptomEntries', x.id));
+                  }}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section class="sub">
+        <div class="sub__head">
+          <h3>Selbsthilfe</h3>
+          <button class="btn btn--small btn--ghost" onClick={() => openSheet({ type: 'relief', episodeId: id }, { stack: true })}>
+            + Maßnahme
+          </button>
+        </div>
+        {relList.length === 0 ? (
+          <p class="muted small">Keine Maßnahmen eingetragen.</p>
+        ) : (
+          <ul class="rows">
+            {relList.map((r) => (
+              <li key={r.id}>
+                <button class="rows__btn" onClick={() => openSheet({ type: 'reliefEdit', id: r.id }, { stack: true })}>
+                  <span class="rows__main">
+                    {relCat.find((c) => c.id === r.measureId)?.name ?? 'Maßnahme'}
+                    {r.time ? <span class="muted small"> · {r.time}</span> : null}
+                  </span>
+                  <span class="muted small">{r.rating === null ? 'Geholfen?' : RELIEF_RATINGS[r.rating]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <AutoText label="Notizen" multiline value={ep.notes ?? ''} onSave={(v) => updateEpisode(id, { notes: v })} />
-      <p class="muted small">Symptome und Selbsthilfe kommen im nächsten Schritt dazu.</p>
 
       <Disclosure label="Angaben ändern oder löschen" testId="episode-more">
         <TensionToggle kind={ep.kind} onChange={(k) => set({ kind: k })} />

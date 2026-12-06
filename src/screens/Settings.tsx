@@ -125,6 +125,21 @@ export function SettingsScreen() {
         </label>
       </section>
 
+      <section class="card">
+        <h2 class="card__title">Listen & Prophylaxe</h2>
+        <div class="btn-stack">
+          <button class="btn btn--ghost" onClick={() => openSheet({ type: 'prophylaxis' })} data-testid="settings-prophylaxis">
+            Prophylaxe & Rezept
+          </button>
+          <button class="btn btn--ghost" onClick={() => openSheet({ type: 'catalog', table: 'symptoms' })}>
+            Symptome bearbeiten
+          </button>
+          <button class="btn btn--ghost" onClick={() => openSheet({ type: 'catalog', table: 'reliefMeasures' })}>
+            Selbsthilfe bearbeiten
+          </button>
+        </div>
+      </section>
+
       <MedicationSettings />
 
       <AffirmationSettings />

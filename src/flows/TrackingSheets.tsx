@@ -325,7 +325,7 @@ export function BreathingSheet() {
           {phase.text}
           {large ? ` · ${sec}` : ''}
         </p>
-        <p class="muted small">{rounds > 0 ? `${rounds} ${rounds === 1 ? 'Runde' : 'Runden'}` : 'je 4 Sekunden: ein – halten – aus – halten'}</p>
+        <p class="muted small" data-testid="breath-round">Runde {rounds + 1}</p>
       </div>
       <button class="btn btn--ghost btn--wide" onClick={closeSheet}>
         Fertig

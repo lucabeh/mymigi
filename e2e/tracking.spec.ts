@@ -72,6 +72,8 @@ test('Selbsthilfe im Migräne-Modus, Bewertung später, Atemübung', async ({ pa
   await page.getByTestId('tile-relief').click();
   await page.getByTestId('sheet-relief').getByRole('button', { name: 'Atemübung' }).click();
   await expect(page.getByTestId('sheet-breathing')).toContainText('Einatmen');
+  await expect(page.getByTestId('breath-round')).toHaveText('Runde 1');
+  await expect(page.getByTestId('sheet-breathing')).not.toContainText('je 4 Sekunden');
 });
 
 test('Prophylaxe: einrichten, Rezept überfällig, erhalten, Termin erledigt', async ({ page }) => {
